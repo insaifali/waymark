@@ -1,3 +1,4 @@
+import { afterSave, sprintNotice } from '../lib/notifications';
 import { publish } from '../socket/events';
 import { createHash } from 'node:crypto';
 import { Router } from 'express';
@@ -179,5 +180,16 @@ planning.post(path, async (req, res) => {
     if (cmd.action === 'complete') peer.emit('sprint.completed', { sprintId: cmd.id });
     if (cmd.action === 'create') peer.emit('project.updated', { projectId: project });
   });
+  if (cmd.action === 'start' || cmd.action === 'complete')
+    await afterSave(
+      sprintNotice(
+        req.app,
+        req.auth!.orgId!,
+        req.auth!.userId,
+        project,
+        cmd.id,
+        cmd.action === 'start' ? 'sprint.started' : 'sprint.completed',
+      ),
+    );
   res.json({ ok: true });
 });

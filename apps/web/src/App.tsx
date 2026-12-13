@@ -1,3 +1,4 @@
+import { Notifications } from './pages/Notifications';
 import { Workflow } from './pages/Workflow';
 import { IssueView } from './pages/Issues';
 import { Projects } from './pages/Projects';
@@ -78,6 +79,12 @@ function Workspace() {
     >
       {active && admin && home && <CompanyMail company={active} page="banner" />}
       <Routes>
+        {active && (
+          <Route
+            path="/notifications"
+            element={<Notifications membership={active.membershipId} />}
+          />
+        )}
         <Route path="/settings/notifications" element={<Preferences />} />
         <Route path="/create-company" element={<CreateCompany first={!companies.length} />} />
         <Route

@@ -1,3 +1,4 @@
+import { liveNotices } from '../lib/notifications';
 import { getPrisma, scoped } from '@waymark/db';
 import {
   issueViewerSchema,
@@ -14,7 +15,10 @@ import type { Server as HttpServer } from 'node:http';
 import type { Application } from 'express';
 import { Server } from 'socket.io';
 import { logger } from '../lib/logger';
-import { publishers } from './events';
+import { chatSendSchema, chatReceiptSchema, channelPath } from '@waymark/shared';
+import { sendChat, acknowledge } from '../routes/chat';
+import { HttpError } from '../lib/errors';
+import { publishers, chatPublishers, type ChatPublish } from './events';
 
 type State = Identity & {
   view?: { issueId: string; membershipId: string };
@@ -55,7 +59,11 @@ async function access(identity: Identity, room: string, membershipId?: string) {
     return (
       (
         await db.chatChannel.findFirst({
-          where: scoped(org, { id, project, members: { some: member } }),
+          where: scoped(org, {
+            id,
+            project: { ...project, members: { some: member } },
+            members: { some: member },
+          }),
           select: { projectId: true },
         })
       )?.projectId ?? null
@@ -127,7 +135,8 @@ export function attachSocket(server: HttpServer, webOrigin: string, auth: Auth, 
   // A slower access check must not overwrite a newer join or leave.
   const pendingPresence = new Map<string, symbol>();
   async function presence(room: string) {
-    if (!room.startsWith('board:') && !room.startsWith('issue:')) return;
+    if (!room.startsWith('chat:') && !room.startsWith('board:') && !room.startsWith('issue:'))
+      return;
     const ticket = Symbol();
     pendingPresence.set(room, ticket);
     const peers = await members(room);
@@ -158,6 +167,23 @@ export function attachSocket(server: HttpServer, webOrigin: string, auth: Auth, 
       for (const peer of recipients) if (peer.connected && peer.data.orgId === org) deliver(peer);
     });
 
+  if (app)
+    liveNotices.set(app, async (org, { userId, ...notice }) => {
+      for (const peer of await members(rooms.user(userId)))
+        if (peer.data.orgId === org) peer.emit('notification.new', notice);
+    });
+  const chat: ChatPublish = async (org, channel, deliver, users = []) => {
+    for (const peer of await members(rooms.chat(channel)))
+      if (peer.data.orgId === org) deliver(peer);
+    await Promise.all(
+      users.map(async (user) => {
+        for (const peer of await members(rooms.user(user)))
+          if (peer.data.orgId === org) peer.emit('chat.changed');
+      }),
+    );
+  };
+  if (app) chatPublishers.set(app, chat);
+  const typing = new Map<string, number>();
   io.on('connection', (socket) => {
     socket.emit('system.ping', { at: new Date().toISOString() });
     const subs = socket.data.subscriptions;
@@ -201,6 +227,64 @@ export function attachSocket(server: HttpServer, webOrigin: string, auth: Auth, 
         void presence(parsed.data.room);
       });
     });
+    async function allowed(channel: string) {
+      const room = rooms.chat(channel);
+      return subs.has(room) && (await verify(socket, room)) !== null && subs.has(room);
+    }
+    const { orgId: org, userId } = socket.data;
+    socket.on('chat.send', async (input, ack) => {
+      if (typeof ack !== 'function') return;
+      const parsed = chatSendSchema.safeParse(input);
+      if (!parsed.success)
+        return ack({ ok: false, error: 'Enter a message of up to 4,000 characters.' });
+      const { channelId } = parsed.data;
+      try {
+        if (!org || !(await allowed(channelId)))
+          return ack({ ok: false, error: 'Chat unavailable.' });
+        const { message, duplicate, users, deliver } = await sendChat(org, userId, parsed.data);
+        void deliver?.(app);
+        ack({ ok: true, data: { id: message.id } });
+        if (!duplicate)
+          void chat(org, channelId, (p) => p.emit('chat.message', message), users).catch(() =>
+            logger.warn('Chat delivery failed'),
+          );
+      } catch (e) {
+        ack({
+          ok: false,
+          error: e instanceof HttpError ? e.publicMessage : 'Unable to send this message.',
+        });
+      }
+    });
+    socket.on('chat.typing', async (input) => {
+      const parsed = channelPath.safeParse(input);
+      if (!org || !parsed.success) return;
+      const { channelId } = parsed.data;
+      const key = channelId + ':' + userId;
+      if (typing.has(key)) return;
+      typing.set(key, Date.now());
+      setTimeout(() => typing.delete(key), 3000).unref();
+      if (await allowed(channelId))
+        await chat(org, channelId, (p) => p.emit('chat.typing', { channelId, userId }));
+    });
+    for (const kind of ['chat.read', 'chat.delivered'] as const)
+      socket.on(kind, async (input) => {
+        const parsed = chatReceiptSchema.safeParse(input);
+        if (!org || !parsed.success) return;
+        const { channelId, messageId } = parsed.data;
+        try {
+          if (!(await allowed(channelId))) return;
+          const update = await acknowledge(org, userId, channelId, messageId, kind === 'chat.read');
+          if (update)
+            await chat(
+              org,
+              channelId,
+              (p) => p.emit('chat.receipt', update),
+              kind === 'chat.read' ? [userId] : [],
+            );
+        } catch {
+          logger.debug('Receipt unavailable');
+        }
+      });
     const timer = setInterval(async () => {
       for (const room of subs.keys())
         if ((await verify(socket, room)) === null) {

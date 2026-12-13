@@ -216,6 +216,13 @@ export const chatSendSchema = chatEditSchema.extend({
   replyToId: id.nullable().optional(),
   clientMessageId: z.uuid(),
 });
+export const chatFileSchema = chatSendSchema.omit({ channelId: true }).extend({
+  name: z
+    .string()
+    .max(140)
+    .regex(/^[\p{L}\p{N} _().-]+$/u),
+  content: z.base64().max(2796204),
+});
 export const chatReceiptSchema = z.object({ channelId: id, messageId: id });
 export const chatHistoryQuerySchema = z.object({
   before: id.optional(),
@@ -308,6 +315,8 @@ export interface WorkspaceProject {
   key: string;
   name: string;
   chat: boolean;
+  channelId: string | null;
+  unread: number;
   members: string[];
   sprint: null | {
     name: string;
@@ -574,3 +583,51 @@ export type BoardData = {
 export const liveRoomSchema = z.strictObject({
   room: z.string().regex(/^(org|user|board|issue|chat):[a-zA-Z0-9_-]{1,64}$/),
 });
+
+export const channelPath = z.strictObject({ channelId: id });
+export const chatPageQuery = chatHistoryQuerySchema
+  .extend({ query: chatSearchSchema.shape.query.optional() })
+  .strict();
+export type OutgoingChat = z.infer<typeof chatSendSchema>;
+type Pointer = { id: string; createdAt: string };
+export type ChatPerson = {
+  userId: string;
+  name: string;
+  handle: string;
+  read: Pointer | null;
+  delivered: Pointer | null;
+};
+export type ChatRow = import('./socketEvents').ChatMessagePayload & {
+  fileName: string | null;
+  fileSize: number | null;
+  sender: { name: string } | null;
+  replyTo: {
+    id: string;
+    body: string;
+    deletedAt: string | null;
+    sender: { name: string } | null;
+  } | null;
+};
+export interface ChatPage {
+  me: string;
+  people: ChatPerson[];
+  messages: ChatRow[];
+  before: string | null;
+  firstUnread: string | null;
+}
+
+export const markNotifications = z.union([
+  z.strictObject({ id }),
+  z.strictObject({ all: z.literal(true) }),
+]);
+export type Inbox = {
+  unread: number;
+  items: {
+    id: string;
+    title: string;
+    event: string;
+    link: string;
+    createdAt: string;
+    readAt: string | null;
+  }[];
+};

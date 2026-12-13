@@ -1,3 +1,4 @@
+import { unread } from './chat';
 import { Router } from 'express';
 import { getPrisma, scoped } from '@waymark/db';
 import { membershipSchema, type WorkspaceProject } from '@waymark/shared';
@@ -29,7 +30,12 @@ workspace.get('/:membershipId', requireOrg('issue.read'), async (req, res) => {
         orderBy: { createdAt: 'asc' },
         take: 12,
       },
-      chatChannel: { select: { members: { where: mine, select: { id: true } } } },
+      chatChannel: {
+        select: {
+          id: true,
+          members: { where: mine, select: { id: true, lastReadMessageId: true } },
+        },
+      },
       sprints: {
         where: scoped(org, { state: 'active' as const }),
         take: 1,
@@ -60,36 +66,47 @@ workspace.get('/:membershipId', requireOrg('issue.read'), async (req, res) => {
     },
   });
   res.json(
-    projects.map((p): WorkspaceProject => {
-      const sprint = p.sprints[0];
-      return {
-        id: p.id,
-        key: p.key,
-        name: p.name,
-        chat: !!p.chatChannel?.members.length,
-        members: p.members.map((m) => m.user.name),
-        sprint: sprint
-          ? {
-              name: sprint.name,
-              goal: sprint.goal,
-              start: sprint.startDate?.toISOString() ?? null,
-              end: sprint.endDate?.toISOString() ?? null,
-              done: sprint.issues.filter((i) => i.status.category === 'done').length,
-              total: sprint.issues.length,
-            }
-          : null,
-        issues: p.issues.map((i) => ({
-          key: p.key + '-' + i.number,
-          title: i.title,
-          type: i.type,
-          status: i.status.name,
-          category: i.status.category,
-          assigned: i.assigneeId === userId,
-          assignee: i.assignee?.name ?? null,
-          due: i.dueDate?.toISOString() ?? null,
-          ...i._count,
-        })),
-      };
-    }),
+    await Promise.all(
+      projects.map(async (p): Promise<WorkspaceProject> => {
+        const channel = p.chatChannel;
+        const member = channel?.members[0];
+        const sprint = p.sprints[0];
+        return {
+          id: p.id,
+          key: p.key,
+          name: p.name,
+          chat: !!member,
+          channelId: channel && member ? channel.id : null,
+          unread:
+            channel && member
+              ? await db.chatMessage.count({
+                  where: await unread(db, org, channel.id, userId, member.lastReadMessageId),
+                })
+              : 0,
+          members: p.members.map((m) => m.user.name),
+          sprint: sprint
+            ? {
+                name: sprint.name,
+                goal: sprint.goal,
+                start: sprint.startDate?.toISOString() ?? null,
+                end: sprint.endDate?.toISOString() ?? null,
+                done: sprint.issues.filter((i) => i.status.category === 'done').length,
+                total: sprint.issues.length,
+              }
+            : null,
+          issues: p.issues.map((i) => ({
+            key: p.key + '-' + i.number,
+            title: i.title,
+            type: i.type,
+            status: i.status.name,
+            category: i.status.category,
+            assigned: i.assigneeId === userId,
+            assignee: i.assignee?.name ?? null,
+            due: i.dueDate?.toISOString() ?? null,
+            ...i._count,
+          })),
+        };
+      }),
+    ),
   );
 });

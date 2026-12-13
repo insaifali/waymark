@@ -601,6 +601,10 @@ model ChatMessage {
   replyToId       String?
   replyTo         ChatMessage?  @relation("Reply", fields: [replyToId], references: [id], onDelete: SetNull)
   replies         ChatMessage[] @relation("Reply")
+  fileName        String?
+  fileType        String?
+  fileSize        Int?
+  fileData        Bytes?
   clientMessageId String? // idempotency key from the sender's device
   editedAt        DateTime?
   deletedAt       DateTime?

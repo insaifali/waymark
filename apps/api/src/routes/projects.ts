@@ -1,3 +1,5 @@
+import { wire } from './chat';
+import { broadcastChat } from '../socket/events';
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import { Prisma, getPrisma, scoped } from '@waymark/db';
@@ -80,6 +82,8 @@ function change(operation: keyof typeof actions): RequestHandler {
         ? { ...parse(membershipSchema, req.params), projectId: null }
         : parse(projectParams, req.params);
     const { membershipId } = params;
+    let system: ReturnType<typeof wire> | undefined;
+    let users: string[] = [];
     try {
       const result = await getPrisma().$transaction(
         async (tx) => {
@@ -120,6 +124,9 @@ function change(operation: keyof typeof actions): RequestHandler {
               data: scoped(org, { projectId, type: 'PROJECT' as const }),
             });
             await tx.chatMember.create({ data: scoped(org, { channelId: channel.id, userId }) });
+            await tx.chatMessage.create({
+              data: scoped(org, { channelId: channel.id, body: 'Project chat created' }),
+            });
             await audit(id, 'created');
             return { id, key };
           }
@@ -155,6 +162,7 @@ function change(operation: keyof typeof actions): RequestHandler {
           const { memberId } = parse(projectMemberSchema, req.body);
           const target = await tx.member.findFirstOrThrow({
             where: scoped(org, { id: memberId, user: { deletedAt: null } }),
+            include: { user: { select: { name: true } } },
           });
           const channel = await tx.chatChannel.findFirstOrThrow({
             where: scoped(org, { projectId, type: 'PROJECT' as const }),
@@ -169,10 +177,36 @@ function change(operation: keyof typeof actions): RequestHandler {
             if (!removed.count) throw notFound();
             await tx.chatMember.deleteMany({ where: chatMember });
           }
+          system = wire(
+            await tx.chatMessage.create({
+              data: scoped(org, {
+                channelId: channel.id,
+                body:
+                  target.user.name +
+                  (operation === 'add' ? ' joined the project' : ' left the project'),
+              }),
+            }),
+          );
+          users = (
+            await tx.chatMember.findMany({
+              where: scoped(org, { channelId: channel.id }),
+              select: { userId: true },
+            })
+          ).map((m) => m.userId);
+          if (operation === 'remove') users.push(target.userId);
           await audit(projectId, operation === 'add' ? 'member_added' : 'member_removed');
         },
         { isolationLevel: 'Serializable' },
       );
+      const message = system;
+      if (message)
+        broadcastChat(
+          req.app,
+          org,
+          message.channelId,
+          (p) => p.emit('chat.message', message),
+          users,
+        );
       if (result) res.status(201).json(result);
       else res.sendStatus(204);
     } catch (error) {

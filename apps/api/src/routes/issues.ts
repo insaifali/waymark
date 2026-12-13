@@ -1,3 +1,4 @@
+import { afterSave, issueNotice } from '../lib/notifications';
 import { publish } from '../socket/events';
 import { lockWorkflow } from './workflows';
 import { Router, type Request } from 'express';
@@ -353,6 +354,7 @@ issues.post(path, async (req, res) => {
           key: formatIssueKey(key, created.number),
           projectId,
           issueId: created.id,
+          assigned: !!cmd.fields.assigneeId,
           version: created.version,
         };
       }
@@ -526,6 +528,10 @@ issues.post(path, async (req, res) => {
         projectId,
         issueId,
         version: version + 1,
+        assigned:
+          cmd.action === 'edit' &&
+          !!cmd.fields.assigneeId &&
+          cmd.fields.assigneeId !== current.assigneeId,
         commentId,
         moved,
       };
@@ -558,6 +564,24 @@ issues.post(path, async (req, res) => {
       },
       cmd.action === 'link' || cmd.action === 'create' ? undefined : issueId,
     );
+    const event = result.assigned
+      ? 'issue.assigned'
+      : cmd.action === 'status'
+        ? 'issue.status_changed'
+        : cmd.action === 'comment'
+          ? 'issue.commented'
+          : null;
+    if (event)
+      await afterSave(
+        issueNotice(
+          req.app,
+          req.auth!.orgId!,
+          req.auth!.userId,
+          issueId,
+          event,
+          cmd.action === 'comment' ? cmd.body : undefined,
+        ),
+      );
     res.json({ key: result.key });
   } catch (error) {
     if (removed) await rename(removed.staged, removed.original);

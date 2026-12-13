@@ -65,6 +65,11 @@ it('isolates issues and rejects stale, foreign and unauthorized writes', async (
     await post(0, { ...create, fields: { ...fields, projectId: b.ids.project } }).expect(404);
     await post(0, { ...create, fields: { ...fields, assigneeId: b.auth.userId } }).expect(404);
     const both = await Promise.all([post(0, create).expect(200), post(0, create).expect(200)]);
+    expect(
+      await db.notification.count({
+        where: scoped(orgId, { event: 'issue.assigned', userId: a.auth.userId }),
+      }),
+    ).toBe(2);
     expect(both.map((r) => r.body.key).sort()).toEqual(['TST-2', 'TST-3']);
     await post(2, {
       action: 'edit',

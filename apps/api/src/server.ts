@@ -1,3 +1,4 @@
+import { mailers } from './lib/notifications';
 import { companyQueue } from './lib/mailQueue';
 import { PgBoss } from 'pg-boss';
 import { createAuth } from './auth';
@@ -58,6 +59,7 @@ const app = createApp({
   },
 });
 
+mailers.set(app, enqueueCompanyMail);
 const server = createServer(app);
 attachSocket(server, env.WEB_ORIGIN, auth, app);
 

@@ -1,3 +1,5 @@
+import { notifications } from './routes/notifications';
+import { chats } from './routes/chat';
 import { boardRoutes } from './routes/board';
 import { planning } from './routes/planning';
 import { workflows } from './routes/workflows';
@@ -51,7 +53,10 @@ export function createApp({ webOrigin, checkDb, auth, mail }: AppOptions) {
   app.use(cors({ origin: (origin, cb) => cb(null, origin === webOrigin), credentials: true }));
   const json = express.json({ limit: '100kb' });
   app.use((req, res, next) =>
-    req.path.startsWith('/api/issues/') ? next() : json(req, res, next),
+    req.path.startsWith('/api/issues/') ||
+    (req.method === 'POST' && /^[/]api[/]chat[/][^/]+[/]files$/.test(req.path))
+      ? next()
+      : json(req, res, next),
   );
   app.use(
     pinoHttp({
@@ -74,12 +79,14 @@ export function createApp({ webOrigin, checkDb, auth, mail }: AppOptions) {
     if (mail) app.post('/api/unsubscribe', writeLimiter, unsubscribe(mail.env));
     app.use('/api/auth', accountRoutes(auth));
     app.use('/api', writeLimiter, loadSession(auth), requireAuth);
+    app.use('/api/notifications', notifications);
     app.use('/api/preferences', preferences);
     app.use('/api', companies);
     app.use('/api/workspace', workspace);
     app.use('/api/projects', projects);
     app.use('/api/workflows', workflows);
     app.use('/api/planning', planning);
+    app.use('/api/chat', chats);
     app.use('/api/issues', express.json({ limit: '3mb' }), boardRoutes, issues);
     app.use('/api/invites', inviteRoutes(auth.invitations));
     if (mail) app.use('/api/mail', mailRoutes(mail));

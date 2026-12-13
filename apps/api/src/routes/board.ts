@@ -1,3 +1,4 @@
+import { afterSave, issueNotice } from '../lib/notifications';
 import { publish } from '../socket/events';
 import { Router } from 'express';
 import { boardPlacement, canTransition, wouldExceedWip } from '@waymark/core';
@@ -123,6 +124,7 @@ boardRoutes.patch('/:id/move', requireOrg('issue.move'), async (req, res) => {
     });
     return {
       projectId,
+      changing,
       updates: changes.map((change) => {
         const row = change.id ? rows.find((r) => r.id === change.id) : null;
         return {
@@ -144,5 +146,7 @@ boardRoutes.patch('/:id/move', requireOrg('issue.move'), async (req, res) => {
       (peer) => peer.emit('issue.moved', update),
       update.issueId,
     );
+  if (result.changing)
+    await afterSave(issueNotice(req.app, org, userId, id, 'issue.status_changed'));
   res.json({ id, statusId: toStatusId, version: version + 1 });
 });

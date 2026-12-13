@@ -1,3 +1,5 @@
+import { getPrisma } from '@waymark/db';
+import { dailyForCompany } from './daily';
 import { loadEnv } from '../../api/src/env';
 import { sendTestMail } from './testMail';
 import type { MailTestJob } from './jobs';
@@ -8,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { PgBoss } from 'pg-boss';
 import { pino } from 'pino';
 import { deliverCompanyMail } from './companyMail';
-import { openJob, scheduleMail } from '../../api/src/lib/mailQueue';
+import { companyQueue, openJob, scheduleMail } from '../../api/src/lib/mailQueue';
 import { JOBS } from './jobs';
 
 config({ path: fileURLToPath(new URL('../../../.env.local', import.meta.url)), quiet: true });
@@ -39,6 +41,21 @@ async function main() {
       }
     }
   });
+  await boss.work(JOBS.dailyDigest, async () => {
+    const now = new Date();
+    const companies = await getPrisma().organization.findMany({
+      where: { deletionRequestedAt: null },
+      select: { id: true },
+    });
+    for (const { id } of companies) {
+      try {
+        await dailyForCompany(id, now, companyQueue(boss, env));
+      } catch {
+        logger.error('Daily summary unavailable');
+      }
+    }
+  });
+  await boss.schedule(JOBS.dailyDigest, '0 8 * * *', {}, { tz: 'Asia/Colombo', retryLimit: 0 });
   const sendAccountMail = platformMailer(process.env);
   await boss.work<EncryptedSecret>(JOBS.platformMail, async (jobs) => {
     for (const job of jobs) await sendAccountMail(job.data);

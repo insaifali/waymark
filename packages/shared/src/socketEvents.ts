@@ -44,6 +44,7 @@ export interface ServerToClientEvents {
   'sprint.completed': (p: { sprintId: string }) => void;
   'presence.update': (p: { room: string; userIds: string[]; names: string[] }) => void;
   'notification.new': (p: { id: string; title: string; link: string }) => void;
+  'chat.changed': () => void;
   'chat.message': (p: ChatMessagePayload) => void;
   'chat.edited': (p: ChatMessagePayload) => void;
   'chat.deleted': (p: { id: string; channelId: string }) => void;

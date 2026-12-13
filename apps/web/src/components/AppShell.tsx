@@ -1,3 +1,7 @@
+import { useInbox } from '../pages/Notifications';
+import { io, type Socket } from 'socket.io-client';
+import { rooms, type ServerToClientEvents, type ClientToServerEvents } from '@waymark/shared';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { Button, buttonVariants } from './ui/button';
 import type { CompanyChoice, WorkspaceProject } from '@waymark/shared';
@@ -22,7 +26,7 @@ import { ThemeToggle } from '../theme/ThemeToggle';
 import { cn } from '../lib/cn';
 import { Avatar } from './Avatar';
 import { can, type OrgRole } from '@waymark/core';
-import { api } from '../lib/api';
+import { api, API_URL } from '../lib/api';
 
 const mainNav = [
   { label: 'Home', icon: Home, to: '/' },
@@ -30,7 +34,7 @@ const mainNav = [
   { label: 'Chats', icon: MessagesSquare, to: '/chats' },
   { label: 'Calendar', icon: CalendarDays, to: '/calendar' },
   { label: 'Members', icon: UsersRound, to: '/members' },
-  { label: 'Notifications', icon: Bell, to: '/settings/notifications' },
+  { label: 'Notifications', icon: Bell, to: '/notifications' },
   { label: 'Settings / Mail', icon: Settings, to: '/settings/mail' },
   { label: 'Search', icon: Search, to: '/search' },
 ];
@@ -86,6 +90,7 @@ export function Logo() {
 }
 
 function Sidebar({ onNavigate, manageMail, projects, create }: Navigation) {
+  const unread = projects.reduce((n, p) => n + p.unread, 0);
   const list = useRef<HTMLDivElement>(null);
   const end = useRef<HTMLSpanElement>(null);
   const [moreBelow, setMoreBelow] = useState(false);
@@ -139,6 +144,11 @@ function Sidebar({ onNavigate, manageMail, projects, create }: Navigation) {
                       )}
                     />
                     {label}
+                    {to === '/chats' && unread > 0 && (
+                      <span className="ml-auto rounded-full bg-primary px-2 text-xs text-primary-fg">
+                        {unread}
+                      </span>
+                    )}
                   </NavLink>
                 </li>
               ))}
@@ -195,6 +205,7 @@ function Sidebar({ onNavigate, manageMail, projects, create }: Navigation) {
 }
 
 export interface Profile {
+  userId: string;
   name: string;
   orgRole: OrgRole | null;
 }
@@ -233,6 +244,43 @@ export function AppShell({
 }) {
   const manageMail = can(profile.orgRole, 'org.mail.manage');
   const active = companies.some((c) => c.active);
+  const unread = useInbox(companies.find((c) => c.active)?.membershipId ?? '').data?.unread ?? 0;
+  const cache = useQueryClient();
+  useEffect(() => {
+    if (!active) return;
+    const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io(API_URL, {
+      withCredentials: true,
+      forceNew: true,
+      transports: ['websocket'],
+    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    function refresh() {
+      if (!timer)
+        timer = setTimeout(() => {
+          timer = undefined;
+          void cache.invalidateQueries({ queryKey: ['session'] });
+        }, 180);
+    }
+    socket.on('connect', () =>
+      socket.emit('room.join', { room: rooms.user(profile.userId) }, (ack) => {
+        if (ack.ok) refresh();
+      }),
+    );
+    function refreshInbox() {
+      void cache.invalidateQueries({ queryKey: ['notifications'] });
+    }
+    socket.on('chat.changed', () => {
+      refresh();
+      refreshInbox();
+    });
+    socket.on('notification.new', refreshInbox);
+    socket.on('connect', refreshInbox);
+    return () => {
+      clearTimeout(timer);
+      socket.removeAllListeners();
+      socket.disconnect();
+    };
+  }, [active, profile.userId, cache]);
   const [signOutFailed, setSignOutFailed] = useState(false);
   const menu = useRef<HTMLDialogElement>(null);
   const navigate = useNavigate();
@@ -310,11 +358,16 @@ export function AppShell({
             </Link>
           )}
           <Link
-            to="/settings/notifications"
-            aria-label="Notification preferences"
-            className="hidden size-11 items-center justify-center rounded-lg hover:bg-surface-2 sm:inline-flex"
+            to={active ? '/notifications' : '/settings/notifications'}
+            aria-label={'Notifications, ' + unread + ' unread'}
+            className="relative inline-flex size-11 items-center justify-center rounded-lg hover:bg-surface-2"
           >
             <Bell size={19} aria-hidden />
+            {unread > 0 && (
+              <span className="absolute right-0 top-0 min-w-5 rounded-full bg-primary px-1 text-center text-xs font-bold leading-5 text-primary-fg">
+                {unread > 99 ? '99+' : unread}
+              </span>
+            )}
           </Link>
           <div className="hidden max-w-44 border-l border-border pl-4 xl:block">
             <UserIdentity profile={profile} />
@@ -325,6 +378,13 @@ export function AppShell({
             onClick={async () => {
               try {
                 await api('/api/auth/sign-out', { method: 'POST', body: '{}' });
+                try {
+                  for (const key of Object.keys(sessionStorage)) {
+                    if (key.startsWith('waymark-chat:')) sessionStorage.removeItem(key);
+                  }
+                } catch {
+                  // Storage may be disabled in this browser.
+                }
                 location.replace('/sign-in');
               } catch {
                 setSignOutFailed(true);
@@ -386,7 +446,7 @@ export function AppShell({
           id="main"
           className={cn(
             'relative min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-none [overflow-wrap:anywhere]',
-            !pathname.startsWith('/issues/') && 'p-4 md:p-6',
+            !pathname.startsWith('/issues/') && !pathname.endsWith('/chat') && 'p-4 md:p-6',
           )}
         >
           {children}

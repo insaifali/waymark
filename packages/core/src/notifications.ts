@@ -54,6 +54,7 @@ export function audienceFor(ctx: EventContext): string[] {
     case 'issue.due_soon':
       if (ctx.assigneeId) s.add(ctx.assigneeId);
       break;
+    case 'daily.digest':
     case 'sprint.started':
     case 'sprint.completed':
       ctx.allowedUserIds.forEach((id) => s.add(id));
@@ -84,10 +85,34 @@ export function wants(
 }
 
 /** Final recipients per channel. */
-export function recipientsFor(ctx: EventContext, prefs: Preference[]): Record<Channel, string[]> {
+export function recipientsFor(
+  ctx: EventContext,
+  prefs: Preference[],
+  alreadySent?: Record<Channel, string[]>,
+): Record<Channel, string[]> {
   const audience = audienceFor(ctx);
   return {
-    inApp: audience.filter((id) => wants(id, ctx.event, 'inApp', prefs)),
-    email: audience.filter((id) => wants(id, ctx.event, 'email', prefs)),
+    inApp: audience.filter(
+      (id) => !alreadySent?.inApp.includes(id) && wants(id, ctx.event, 'inApp', prefs),
+    ),
+    email: audience.filter(
+      (id) => !alreadySent?.email.includes(id) && wants(id, ctx.event, 'email', prefs),
+    ),
   };
+}
+
+// Due dates are calendar dates stored as UTC midnight.
+export function dueWindow(now: Date) {
+  const local = new Date(now.getTime() + 330 * 60000);
+  const start = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate());
+  return { gte: new Date(start), lt: new Date(start + 2 * 86400000) };
+}
+export function dailySummary(updates: number, chat: number) {
+  if (!updates && !chat) return null;
+  return [
+    updates && updates + ' unread update' + (updates === 1 ? '' : 's'),
+    chat && chat + ' unread chat mention' + (chat === 1 ? '' : 's'),
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }

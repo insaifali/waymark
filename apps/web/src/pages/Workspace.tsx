@@ -1,3 +1,4 @@
+import { ProjectChat } from './ProjectChat';
 import { useProjectLive } from '../lib/live';
 import { Board } from './Board';
 import { IssueFilters, defaultFilter } from '../components/IssueFilters';
@@ -311,6 +312,11 @@ function ProjectList({ projects, chat = false }: Data & { chat?: boolean }) {
                 {p.key} · {chat ? 'Team chat' : 'Board'}
               </p>
             </div>
+            {chat && p.unread > 0 && (
+              <span className="rounded-full bg-primary px-2 text-xs font-bold text-primary-fg">
+                {p.unread}
+              </span>
+            )}
             <AvatarStack names={p.members} max={2} size={24} />
             <ArrowRight size={16} className="shrink-0 text-muted" />
           </Link>
@@ -451,6 +457,15 @@ export function ProjectPage({
   const p = projects.find((item) => item.key === key);
   if (!p || !['board', 'backlog', 'chat'].includes(view ?? '') || (view === 'chat' && !p.chat))
     return <NotFound />;
+  if (view === 'chat' && p.channelId)
+    return (
+      <ProjectChat
+        key={membershipId + p.channelId}
+        project={p}
+        channelId={p.channelId}
+        membership={membershipId}
+      />
+    );
   return (
     <section className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -485,11 +500,16 @@ export function ProjectPage({
             to={'/projects/' + p.key + '/' + tab}
           >
             {tab}
+            {tab === 'chat' && p.unread > 0 && (
+              <span className="rounded-full bg-primary px-2 text-xs text-primary-fg">
+                {p.unread}
+              </span>
+            )}
           </Link>
         ))}
       </div>
       {view === 'chat' ? (
-        <Empty heading="Team chat" detail="Messaging is coming in a later update." />
+        <NotFound />
       ) : (
         <>
           {view === 'backlog' ? (
