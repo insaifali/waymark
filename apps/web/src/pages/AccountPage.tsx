@@ -128,8 +128,11 @@ export function AccountPage({ path }: { path: AccountPath }) {
         );
         return;
       }
-      if (signin) location.replace('/');
-      else if (verify) location.replace('/sign-in');
+      if (signin) {
+        const invite = sessionStorage.getItem('waymark-invite');
+        sessionStorage.removeItem('waymark-invite');
+        location.replace(invite ? '/invite#' + invite : '/');
+      } else if (verify) location.replace('/sign-in');
       else setDone(true);
     } catch {
       setError('Could not reach Waymark. Please try again.');

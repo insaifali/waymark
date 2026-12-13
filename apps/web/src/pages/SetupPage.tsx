@@ -212,7 +212,7 @@ export function SetupRail() {
   return <WeekRail />;
 }
 
-export function SetupPage() {
+export function SetupPage({ invite }: { invite: boolean }) {
   const { api, database, socket } = useSetupStatus();
   const [tab, setTab] = useState('To do');
   const done = [api, database, socket].filter((s) => s === 'ok').length;
@@ -250,12 +250,14 @@ export function SetupPage() {
         <AvatarStack
           names={['Nimal Perera', 'Sara Fernando', 'Ravi Kumar', 'Kamal Silva', 'Saif Ali']}
         />
-        <button
-          type="button"
-          className="flex h-10 items-center gap-2 rounded-xl bg-primary px-4 font-semibold text-primary-fg"
-        >
-          <Plus size={16} aria-hidden /> Add member
-        </button>
+        {invite && (
+          <a
+            href="/members#invite"
+            className="flex h-10 items-center gap-2 rounded-xl bg-primary px-4 font-semibold text-primary-fg"
+          >
+            <Plus size={16} aria-hidden /> Add member
+          </a>
+        )}
       </section>
 
       <section aria-labelledby="checks-heading">

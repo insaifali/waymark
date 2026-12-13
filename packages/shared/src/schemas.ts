@@ -291,3 +291,13 @@ export const companyJob = z.strictObject({
   }),
 });
 export type CompanyJob = z.infer<typeof companyJob>;
+
+export const invitationParams = z.strictObject({ id });
+export const inviteToken = z.strictObject({
+  token: z.string().regex(/^[\w-]{1,64}\.[\w-]{1,64}\.[\w-]{43}$/),
+});
+export type InvitationSummary = { company: string; role: z.infer<typeof inviteSchema>['role'] };
+export type PendingInvites = {
+  verified: boolean;
+  invitations: Array<z.infer<typeof inviteSchema> & { id: string; expiresAt: string }>;
+};

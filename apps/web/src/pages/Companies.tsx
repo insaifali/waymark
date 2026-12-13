@@ -1,3 +1,4 @@
+import { Invitations } from './Invitations';
 import { Select } from '../components/Select';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { useState, type FormEvent } from 'react';
@@ -210,6 +211,9 @@ export function Members({ company }: { company: CompanyChoice }) {
           </span>
         )}
       </div>
+      {actor && (actor.role === 'admin' || actor.role === 'owner') && (
+        <Invitations membershipId={company.membershipId} />
+      )}
       {pending && (
         <ConfirmDialog
           title={pending.role ? 'Change member role?' : 'Remove member?'}

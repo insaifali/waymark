@@ -7,3 +7,7 @@ export function suggestCompanySlug(name: string) {
     .slice(0, 63)
     .replace(/-$/, '');
 }
+
+export const invitationSeconds = 48 * 3600;
+export const invitationExpiry = (now: Date) => new Date(now.getTime() + invitationSeconds * 1000);
+export const inviteLimitReached = (previousDayCount: number) => previousDayCount >= 50;

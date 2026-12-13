@@ -21,17 +21,21 @@ await boss.createQueue(JOBS.platformMail);
 await boss.createQueue(JOBS.testMail);
 await boss.createQueue(JOBS.companyMail);
 export const enqueueCompanyMail = companyQueue(boss, env);
-const auth = createAuth(env, async (mail) => {
-  const payload = encryptSecret(JSON.stringify(mail), key, env.MAIL_ENCRYPTION_KEY_VERSION);
-  if (
-    !(await boss.send(JOBS.platformMail, payload, {
-      retryLimit: 4,
-      retryDelay: 30,
-      retryBackoff: true,
-    }))
-  )
-    throw new Error('Account queue unavailable');
-});
+const auth = createAuth(
+  env,
+  async (mail) => {
+    const payload = encryptSecret(JSON.stringify(mail), key, env.MAIL_ENCRYPTION_KEY_VERSION);
+    if (
+      !(await boss.send(JOBS.platformMail, payload, {
+        retryLimit: 4,
+        retryDelay: 30,
+        retryBackoff: true,
+      }))
+    )
+      throw new Error('Account queue unavailable');
+  },
+  enqueueCompanyMail,
+);
 const app = createApp({
   auth,
   mail: {

@@ -1,3 +1,4 @@
+import { JoinCompany, IncomingInvitations } from './pages/Invitations';
 import { Preferences, Unsubscribe } from './pages/Preferences';
 import { CompanyMail } from './pages/MailSettings';
 import { can } from '@waymark/core';
@@ -6,7 +7,7 @@ import { AppShell, type Profile } from './components/AppShell';
 import { SetupPage, SetupRail } from './pages/SetupPage';
 import { AccountPage, isAccountPath } from './pages/AccountPage';
 import { CreateCompany, Members } from './pages/Companies';
-import type { CompanyChoice } from '@waymark/shared';
+import type { CompanyChoice, InvitationSummary } from '@waymark/shared';
 import { API_URL, api } from './lib/api';
 
 function Workspace() {
@@ -23,7 +24,11 @@ function Workspace() {
       if (!response.ok) throw new Error('Unavailable');
       const profile = (await response.json()) as Profile;
       const companies = await api<CompanyChoice[]>('/api/companies');
-      return { profile, companies };
+      const invites =
+        !companies.length && location.pathname === '/'
+          ? await api<(InvitationSummary & { token: string })[]>('/api/invites/mine')
+          : [];
+      return { profile, companies, invites };
     },
   });
   if (session.isError)
@@ -41,7 +46,7 @@ function Workspace() {
         Checking your session…
       </p>
     );
-  const { profile, companies } = session.data;
+  const { profile, companies, invites } = session.data;
   const active = companies.find((c) => c.active);
   const create = location.pathname === '/create-company' || !companies.length;
   const admin = can(profile.orgRole, 'org.mail.manage');
@@ -59,6 +64,8 @@ function Workspace() {
       {active && admin && !create && !mail && <CompanyMail company={active} page="banner" />}
       {preferences ? (
         <Preferences />
+      ) : invites.length ? (
+        <IncomingInvitations invites={invites} />
       ) : create ? (
         <CreateCompany first={!companies.length} />
       ) : !active ? (
@@ -77,13 +84,14 @@ function Workspace() {
       ) : members ? (
         <Members key={active.membershipId} company={active} />
       ) : (
-        <SetupPage />
+        <SetupPage invite={admin} />
       )}
     </AppShell>
   );
 }
 export function App() {
   const path = location.pathname;
+  if (path === '/invite') return <JoinCompany />;
   if (path === '/unsubscribe') return <Unsubscribe />;
   return isAccountPath(path) ? <AccountPage path={path} /> : <Workspace />;
 }

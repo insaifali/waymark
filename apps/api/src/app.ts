@@ -1,3 +1,4 @@
+import { inviteRoutes } from './routes/invites';
 import { preferences, unsubscribe } from './routes/preferences';
 import { mailRoutes, type MailOptions } from './routes/mail';
 import { companies } from './routes/companies';
@@ -66,6 +67,7 @@ export function createApp({ webOrigin, checkDb, auth, mail }: AppOptions) {
     app.use('/api', writeLimiter, loadSession(auth), requireAuth);
     app.use('/api/preferences', preferences);
     app.use('/api', companies);
+    app.use('/api/invites', inviteRoutes(auth.invitations));
     if (mail) app.use('/api/mail', mailRoutes(mail));
     app.get('/api/session', (req, res) => res.json(req.auth));
   }
