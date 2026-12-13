@@ -1,3 +1,5 @@
+import { platformMailer } from './platform';
+import type { EncryptedSecret } from '../../api/src/lib/crypto';
 import { config } from 'dotenv';
 import { fileURLToPath } from 'node:url';
 import { PgBoss } from 'pg-boss';
@@ -17,10 +19,14 @@ async function main() {
 
   // pg-boss keeps its queue tables in their own "pgboss" schema in the same database.
   const boss = new PgBoss({ connectionString: url });
-  boss.on('error', (err) => logger.error({ err }, 'queue error'));
+  boss.on('error', () => logger.error('queue error'));
   await boss.start();
   for (const name of Object.values(JOBS)) await boss.createQueue(name);
 
+  const sendAccountMail = platformMailer(process.env);
+  await boss.work<EncryptedSecret>(JOBS.platformMail, async (jobs) => {
+    for (const job of jobs) await sendAccountMail(job.data);
+  });
   await boss.work<CompanyMailJob>(JOBS.companyMail, async (jobs) => {
     for (const job of jobs) {
       // Phase 6: load MailConfig (scoped by job.data.organizationId), decide, send, write MailLog.
@@ -42,7 +48,7 @@ async function main() {
   process.on('SIGTERM', stop);
 }
 
-main().catch((err) => {
-  logger.error({ err: err instanceof Error ? err.message : 'unknown' }, 'worker failed to start');
+main().catch(() => {
+  logger.error('worker failed to start');
   process.exit(1);
 });

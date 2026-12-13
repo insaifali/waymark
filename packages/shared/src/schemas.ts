@@ -1,3 +1,4 @@
+import { passwordChecks } from '@waymark/core';
 import { z } from 'zod';
 
 const id = z
@@ -19,7 +20,13 @@ const headerSafe = (max: number) =>
     .refine((v) => !/[\r\n]/.test(v), 'Line breaks are not allowed.');
 
 // Accounts and company onboarding
-const password = z.string().min(8).max(128);
+const password = z
+  .string()
+  .max(128)
+  .refine(
+    (value) => passwordChecks(value).every((check) => check.met),
+    'Meet all password requirements.',
+  );
 export const signUpSchema = z.object({ name: headerSafe(100), email, password });
 export const signInSchema = z.object({ email, password: z.string().min(1).max(128) });
 export const forgotPasswordSchema = z.object({ email });
@@ -27,6 +34,13 @@ export const resetPasswordSchema = z.object({
   token: z.string().trim().min(1).max(2048),
   newPassword: password,
 });
+export const resetPasswordFormSchema = resetPasswordSchema
+  .extend({ confirmPassword: z.string().max(128) })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    path: ['confirmPassword'],
+    message: 'Passwords do not match.',
+  })
+  .transform(({ token, newPassword }) => ({ token, newPassword }));
 export const createCompanySchema = z.object({
   name: headerSafe(100),
   slug: z
@@ -189,3 +203,5 @@ export const inviteSchema = z.object({
   email,
   role: z.enum(['admin', 'member', 'viewer']),
 });
+
+export const verifyEmailSchema = resetPasswordSchema.pick({ token: true });

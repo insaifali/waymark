@@ -16,6 +16,8 @@ import {
 import { ThemeToggle } from '../theme/ThemeToggle';
 import { cn } from '../lib/cn';
 import { Avatar } from './Avatar';
+import type { OrgRole } from '@waymark/core';
+import { api } from '../lib/api';
 
 const mainNav = [
   { label: 'Home', icon: Home, active: true },
@@ -36,7 +38,7 @@ const projects = [
   { key: 'OPS', name: 'Operations', dot: 'bg-green' },
 ];
 
-function Logo() {
+export function Logo() {
   return (
     <div className="flex items-center gap-2.5">
       <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden>
@@ -44,7 +46,7 @@ function Logo() {
         <path
           d="M9 23V9l7 6 7-6v14"
           fill="none"
-          stroke="#fff"
+          stroke="var(--wm-primary-fg)"
           strokeWidth="2.6"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -142,7 +144,40 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
-export function AppShell({ children, rail }: { children: ReactNode; rail?: ReactNode }) {
+export interface Profile {
+  name: string;
+  orgRole: OrgRole | null;
+}
+
+function UserIdentity({ profile }: { profile: Profile }) {
+  return (
+    <div className="flex min-w-0 items-center gap-2.5">
+      <span aria-hidden>
+        <Avatar name={profile.name} size={36} className="bg-primary-soft text-primary" />
+      </span>
+      <div className="min-w-0">
+        <p title={profile.name} className="truncate text-sm font-bold">
+          <span className="sr-only">Signed in as </span>
+          <bdi>{profile.name}</bdi>
+        </p>
+        {profile.orgRole && (
+          <p className="text-xs font-medium text-muted capitalize">{profile.orgRole}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function AppShell({
+  children,
+  rail,
+  profile,
+}: {
+  children: ReactNode;
+  rail?: ReactNode;
+  profile: Profile;
+}) {
+  const [signOutFailed, setSignOutFailed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-bg">
@@ -156,7 +191,7 @@ export function AppShell({ children, rail }: { children: ReactNode; rail?: React
         >
           {menuOpen ? <X size={20} aria-hidden /> : <Menu size={20} aria-hidden />}
         </button>
-        <div className="w-[208px] shrink-0">
+        <div className="shrink-0 md:w-[208px]">
           <Logo />
         </div>
         <label className="relative hidden max-w-md flex-1 md:block">
@@ -184,7 +219,7 @@ export function AppShell({ children, rail }: { children: ReactNode; rail?: React
           <button
             type="button"
             aria-label="Notifications, 2 unread"
-            className="relative rounded-lg p-2 hover:bg-surface-2"
+            className="relative hidden rounded-lg p-2 hover:bg-surface-2 sm:block"
           >
             <Bell size={19} aria-hidden />
             <span
@@ -192,10 +227,23 @@ export function AppShell({ children, rail }: { children: ReactNode; rail?: React
               aria-hidden
             />
           </button>
-          <div className="hidden items-center gap-2 sm:flex">
-            <span className="text-sm font-semibold">Saif Ali</span>
-            <Avatar name="Saif Ali" size={36} />
+          <div className="hidden max-w-52 border-l border-border pl-4 lg:block">
+            <UserIdentity profile={profile} />
           </div>
+          <button
+            type="button"
+            className="min-h-11 shrink-0 rounded-xl px-2 text-sm font-semibold hover:bg-surface-2"
+            onClick={async () => {
+              try {
+                await api('/api/auth/sign-out', { method: 'POST', body: '{}' });
+                location.replace('/sign-in');
+              } catch {
+                setSignOutFailed(true);
+              }
+            }}
+          >
+            Sign out
+          </button>
           <button
             type="button"
             className="hidden h-10 rounded-xl bg-ink px-4 font-semibold text-ink-fg xl:inline-flex xl:items-center"
@@ -204,6 +252,11 @@ export function AppShell({ children, rail }: { children: ReactNode; rail?: React
           </button>
         </div>
       </header>
+      {signOutFailed && (
+        <p role="alert" className="bg-surface p-2">
+          Could not sign out. Please try again later.
+        </p>
+      )}
 
       <div className="flex min-h-0 flex-1">
         <aside className="hidden w-[256px] shrink-0 border-r border-border bg-surface lg:block">
@@ -222,7 +275,10 @@ export function AppShell({ children, rail }: { children: ReactNode; rail?: React
               className="absolute inset-0 bg-black/40"
               onClick={() => setMenuOpen(false)}
             />
-            <aside className="absolute inset-y-0 left-0 w-[280px] bg-surface shadow-card">
+            <aside className="absolute inset-y-0 left-0 flex w-[280px] flex-col bg-surface shadow-card">
+              <div className="border-b border-border p-5">
+                <UserIdentity profile={profile} />
+              </div>
               <Sidebar onNavigate={() => setMenuOpen(false)} />
             </aside>
           </div>

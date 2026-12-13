@@ -21,6 +21,10 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
     res.status(413).json({ error: 'That request is too large.' });
     return;
   }
-  logger.error({ err, path: req.path, method: req.method }, 'Unhandled error');
+  if (err && typeof err === 'object' && 'type' in err && err.type === 'entity.parse.failed') {
+    res.status(400).json({ error: 'Invalid request.' });
+    return;
+  }
+  logger.error({ method: req.method }, 'Unhandled request error');
   res.status(500).json({ error: 'Something went wrong. Please try again.' });
 };

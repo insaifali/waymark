@@ -15,6 +15,7 @@ const schema = z.object({
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is missing in .env.local'),
   WEB_ORIGIN: z.url().default('http://localhost:5173'),
   API_PORT: z.coerce.number().int().default(4000),
+  BETTER_AUTH_URL: z.url().default('http://localhost:4000'),
   BETTER_AUTH_SECRET: z.string().default(''),
   MAIL_ENCRYPTION_KEY: z.string().default(''),
   MAIL_ENCRYPTION_KEY_VERSION: z.coerce.number().int().min(1).default(1),

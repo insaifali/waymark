@@ -26,6 +26,7 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
+    "db:demo-accounts": "tsx apps/api/src/demoAccounts.ts",
     "db:studio": "prisma studio",
     "db:validate": "prisma validate",
     "postinstall": "prisma generate",

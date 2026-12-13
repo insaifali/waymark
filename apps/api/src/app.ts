@@ -1,3 +1,7 @@
+import type { Auth } from './auth';
+import { accountRoutes, csrf } from './routes/accounts';
+import { loadSession } from './middleware/session';
+import { requireAuth } from './middleware/auth';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
@@ -10,12 +14,13 @@ import { healthRouter, type DbCheck } from './routes/health';
 export interface AppOptions {
   webOrigin: string;
   checkDb: DbCheck;
+  auth?: Auth;
 }
 
-export function createApp({ webOrigin, checkDb }: AppOptions) {
+export function createApp({ webOrigin, checkDb, auth }: AppOptions) {
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', 1); // behind the host's proxy in production (for rate limits by IP)
+  if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
 
   // Security headers. The API serves JSON only, so the CSP is locked right down.
   app.use(
@@ -34,12 +39,28 @@ export function createApp({ webOrigin, checkDb }: AppOptions) {
   // Only our web app may call the API with cookies.
   app.use(cors({ origin: (origin, cb) => cb(null, origin === webOrigin), credentials: true }));
   app.use(express.json({ limit: '100kb' }));
-  app.use(pinoHttp({ logger, autoLogging: process.env.NODE_ENV !== 'test' }));
+  app.use(
+    pinoHttp({
+      logger,
+      autoLogging: process.env.NODE_ENV !== 'test',
+      serializers: {
+        req: (r) => ({ id: r.id, method: r.method }),
+        res: (r) => ({ statusCode: r.statusCode }),
+      },
+    }),
+  );
 
   app.use(healthRouter(checkDb));
 
-  // Phase 3+: auth routes (with authLimiter), then every /api route below this line.
-  app.use('/api', writeLimiter);
+  app.use('/api', csrf(webOrigin), (_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
+  if (auth) {
+    app.use('/api/auth', accountRoutes(auth));
+    app.use('/api', writeLimiter, loadSession(auth), requireAuth);
+    app.get('/api/session', (req, res) => res.json(req.auth));
+  }
 
   app.use(notFoundHandler);
   app.use(errorHandler);

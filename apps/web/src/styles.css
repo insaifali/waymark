@@ -213,3 +213,82 @@ body {
     translate: 0 1px;
   }
 }
+
+/* Account illustration, from the sky to the nearest ridge. */
+.account-landscape {
+  --ridge-light: #faf7ff;
+  --ridge-far: #b6b4f3;
+  --ridge-mid: #908de9;
+  --ridge-near: #756bda;
+  --ridge-front: #5047b5;
+  --ridge-base: #302c79;
+  --trail: #fff;
+  --sun: #ffbb71;
+  background: var(--wm-primary-soft);
+}
+
+[data-theme='dark'] .account-landscape {
+  --ridge-light: #928ecb;
+  --ridge-far: #535590;
+  --ridge-mid: #424683;
+  --ridge-near: #34346d;
+  --ridge-front: #202459;
+  --ridge-base: #13163c;
+  --sun: #ffdfac;
+  background: var(--wm-surface-2);
+  border: 1px solid var(--wm-border);
+}
+
+/* Keep all password controls reachable when zoom or the keyboard reduces space. */
+@media (max-height: 840px) {
+  [data-password-form] {
+    header {
+      padding-block: 16px;
+    }
+    main {
+      padding-block: 8px 24px;
+    }
+    h1 {
+      font-size: 28px;
+    }
+    h1 + p {
+      margin-block: 6px 20px;
+    }
+    form > :not(:last-child) {
+      margin-block-end: 14px;
+    }
+    button[type='submit'],
+    form + div {
+      margin-top: 16px;
+    }
+  }
+}
+
+@media (max-height: 680px) {
+  [data-password-form] {
+    header {
+      padding-block: 8px;
+    }
+    main {
+      padding-block: 4px 8px;
+    }
+    h1 {
+      font-size: 24px;
+    }
+    h1 + p {
+      margin-block: 4px 12px;
+      font-size: 14px;
+    }
+    form > :not(:last-child) {
+      margin-block-end: 8px;
+    }
+    #password-checks {
+      margin-top: 8px;
+      padding: 8px;
+    }
+    button[type='submit'],
+    form + div {
+      margin-top: 8px;
+    }
+  }
+}

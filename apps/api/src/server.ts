@@ -1,3 +1,7 @@
+import { PgBoss } from 'pg-boss';
+import { createAuth } from './auth';
+import { encryptSecret, parseKey } from './lib/crypto';
+import { JOBS } from '../../worker/src/jobs';
 import { createServer } from 'node:http';
 import { getPrisma } from '@waymark/db';
 import { loadEnv } from './env';
@@ -8,7 +12,24 @@ import { attachSocket } from './socket';
 const env = loadEnv();
 const prisma = getPrisma(env.DATABASE_URL);
 
+const key = parseKey(env.MAIL_ENCRYPTION_KEY);
+const boss = new PgBoss({ connectionString: env.DATABASE_URL });
+boss.on('error', () => logger.error('Account queue unavailable'));
+await boss.start();
+await boss.createQueue(JOBS.platformMail);
+const auth = createAuth(env, async (mail) => {
+  const payload = encryptSecret(JSON.stringify(mail), key, env.MAIL_ENCRYPTION_KEY_VERSION);
+  if (
+    !(await boss.send(JOBS.platformMail, payload, {
+      retryLimit: 4,
+      retryDelay: 30,
+      retryBackoff: true,
+    }))
+  )
+    throw new Error('Account queue unavailable');
+});
 const app = createApp({
+  auth,
   webOrigin: env.WEB_ORIGIN,
   checkDb: async () => {
     await prisma.$queryRaw`SELECT 1`;
@@ -17,7 +38,7 @@ const app = createApp({
 });
 
 const server = createServer(app);
-attachSocket(server, env.WEB_ORIGIN);
+attachSocket(server, env.WEB_ORIGIN, auth);
 
 server.listen(env.API_PORT, () => {
   logger.info(`Waymark API on http://localhost:${env.API_PORT} (health: /health)`);
@@ -25,6 +46,7 @@ server.listen(env.API_PORT, () => {
 
 const shutdown = async () => {
   server.close();
+  await boss.stop();
   await prisma.$disconnect();
   process.exit(0);
 };

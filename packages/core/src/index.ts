@@ -6,3 +6,4 @@ export * from './sprint';
 export * from './notifications';
 export * from './mailRouting';
 export * from './chat';
+export * from './password';

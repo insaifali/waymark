@@ -107,14 +107,14 @@ if (result.success) {
 
 ### Accounts, companies and invitations
 
-| Schema                 | Worked example                                                                                                                                                 |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `signUpSchema`         | Sam, sam@example.test and an 8–128 character password pass. The name is trimmed and limited to 100. Password spaces are preserved. An extra role is discarded. |
-| `signInSchema`         | An email and a nonempty password up to 128 characters pass the form check. Authentication must still verify them.                                              |
-| `forgotPasswordSchema` | sam@example.test passes. “sam” fails.                                                                                                                          |
-| `resetPasswordSchema`  | Requires a nonblank reset token up to 2,048 characters and a new password meeting the signup length. The auth service must verify expiry and single use.       |
-| `createCompanySchema`  | “Lanka Trails” and “ Lanka-Trails ” give the slug “lanka-trails”. Use 2–63 letters or digits with optional single hyphens between groups. “a--b” fails.        |
-| `inviteSchema`         | An email with viewer, member or admin passes. An invitation offering owner fails.                                                                              |
+| Schema                 | Worked example                                                                                                                                                                                                   |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `signUpSchema`         | Sam, sam@example.test and a 12–128 character password with uppercase, lowercase and a special character pass. The name is trimmed and limited to 100. Password spaces are preserved. An extra role is discarded. |
+| `signInSchema`         | An email and a nonempty password up to 128 characters pass the form check. Authentication must still verify them.                                                                                                |
+| `forgotPasswordSchema` | sam@example.test passes. “sam” fails.                                                                                                                                                                            |
+| `resetPasswordSchema`  | Requires a nonblank reset token up to 2,048 characters and a new password meeting the signup rules. The reset form also checks that both entries match. The auth service must verify expiry and single use.      |
+| `createCompanySchema`  | “Lanka Trails” and “ Lanka-Trails ” give the slug “lanka-trails”. Use 2–63 letters or digits with optional single hyphens between groups. “a--b” fails.                                                          |
+| `inviteSchema`         | An email with viewer, member or admin passes. An invitation offering owner fails.                                                                                                                                |
 
 ### Projects, issues and comments
 

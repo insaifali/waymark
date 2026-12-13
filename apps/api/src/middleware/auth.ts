@@ -2,15 +2,12 @@ import type { RequestHandler } from 'express';
 import { can, type Action, type OrgRole } from '@waymark/core';
 import { forbidden, unauthorized } from '../lib/errors';
 
-/**
- * Set by the Better Auth session middleware in Phase 3. Until then every protected route
- * returns 401 — fail closed.
- */
 export interface AuthContext {
   userId: string;
+  name: string;
   /** Active company, from the SERVER session — never from the request. */
-  orgId: string;
-  orgRole: OrgRole;
+  orgId: string | null;
+  orgRole: OrgRole | null;
 }
 
 declare module 'express-serve-static-core' {

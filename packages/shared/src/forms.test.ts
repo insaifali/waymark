@@ -1,11 +1,11 @@
 import { expect, it } from 'vitest';
 import * as s from './index';
 
-const account = { name: 'Sam', email: 'sam@example.test', password: 'x'.repeat(12) };
+const account = { name: 'Sam', email: 'sam@example.test', password: 'Abcdefghijk!' };
 it('validates accounts without trimming passwords or accepting roles', () => {
-  expect(s.signUpSchema.parse({ ...account, password: '  abcdef  ', role: 'owner' })).toEqual({
+  expect(s.signUpSchema.parse({ ...account, password: '  Abcdefgh!  ', role: 'owner' })).toEqual({
     ...account,
-    password: '  abcdef  ',
+    password: '  Abcdefgh!  ',
   });
   expect(s.signUpSchema.safeParse({ ...account, password: 'short' }).success).toBe(false);
   expect(s.signInSchema.safeParse({ ...account, email: 'invalid' }).success).toBe(false);
@@ -88,4 +88,33 @@ it('rejects blank chat, invalid receipts, forged senders and unsafe page sizes',
   for (const limit of [0, 101, true, [2]])
     expect(s.chatHistoryQuerySchema.safeParse({ limit }).success).toBe(false);
   expect(s.chatSearchSchema.parse({ query: ' hello ' })).toEqual({ query: 'hello' });
+});
+
+it('enforces each new password rule without changing sign-in', () => {
+  for (const password of [
+    'Abcdefghij!',
+    'abcdefghijk!',
+    'ABCDEFGHIJK!',
+    'Abcdefghijk1',
+    'Abcdefghijk ',
+    'Aa!' + 'x'.repeat(126),
+  ]) {
+    expect(s.signUpSchema.safeParse({ ...account, password }).success).toBe(false);
+    expect(s.resetPasswordSchema.safeParse({ token: 'test', newPassword: password }).success).toBe(
+      false,
+    );
+  }
+  expect(s.signInSchema.safeParse({ ...account, password: 'existing' }).success).toBe(true);
+  expect(s.signUpSchema.safeParse(account).success).toBe(true);
+});
+it('requires matching confirmation on the reset form and omits it from the request', () => {
+  const data = { token: 'test', newPassword: account.password };
+  expect(s.resetPasswordFormSchema.safeParse(data).success).toBe(false);
+  expect(
+    s.resetPasswordFormSchema.safeParse({ ...data, confirmPassword: account.password + 'x' })
+      .success,
+  ).toBe(false);
+  expect(s.resetPasswordFormSchema.parse({ ...data, confirmPassword: account.password })).toEqual(
+    data,
+  );
 });

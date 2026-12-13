@@ -47,12 +47,17 @@ Then:
 
 ```bash
 npm run db:migrate -- --name init   # creates the tables
-npm run db:seed                     # adds 2 demo companies
+npm run db:seed                     # first setup only, replaces both demo companies
+npm run db:demo-accounts            # adds missing local sign-ins without changing existing passwords
 npm test                            # all tests should pass
 npm run dev                         # starts web + api + worker
 ```
 
-Open http://localhost:5173 — the setup page should show **API**, **Database** and **Live connection** as Running. Try the light/dark switch in the top bar. Open http://localhost:8025 to see Mailpit (every email sent in development lands there — nothing real is sent).
+Open [Waymark](http://localhost:5173). Sign in as `kamal@lankatrails.example` or `dilani@ceylonbuild.example`. The development script generates `WAYMARK_DEMO_PASSWORD` in the ignored `.env.local` file. Keep it local. To add missing passwords to an existing seeded database, run only `npm run db:demo-accounts`. The script skips existing accounts, including any password you changed.
+
+After sign-in, **API**, **Database** and **Live connection** should show Running. The setup cards are sample data. The first company membership becomes active on sign-in. An account with no company can sign in but has no company access.
+
+To try a new account, use [Create account](http://localhost:5173/sign-up) with a fictional address. Open [Mailpit](http://localhost:8025), follow the verification link and press **Verify email**. Use **Forgot password?** to test a reset. Open the original message again if you reload a link before submitting it. Waymark removes the token from the address bar. The worker sends all development mail to local Mailpit. Sign-in, registration, verification and password requests share a limit of 10 per IP every 15 minutes. Sign-out has a separate limit of 30 per IP per minute.
 
 ## 3. Put it on GitHub (private)
 
