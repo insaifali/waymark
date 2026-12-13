@@ -2,7 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 import { AppShell, type Profile } from './components/AppShell';
 import { SetupPage, SetupRail } from './pages/SetupPage';
 import { AccountPage, isAccountPath } from './pages/AccountPage';
-import { API_URL } from './lib/api';
+import { CreateCompany, Members } from './pages/Companies';
+import type { CompanyChoice } from '@waymark/shared';
+import { API_URL, api } from './lib/api';
 
 function Workspace() {
   const session = useQuery({
@@ -16,7 +18,9 @@ function Workspace() {
         return false;
       }
       if (!response.ok) throw new Error('Unavailable');
-      return (await response.json()) as Profile;
+      const profile = (await response.json()) as Profile;
+      const companies = await api<CompanyChoice[]>('/api/companies');
+      return { profile, companies };
     },
   });
   if (session.isError)
@@ -34,9 +38,26 @@ function Workspace() {
         Checking your session…
       </p>
     );
+  const { profile, companies } = session.data;
+  const active = companies.find((c) => c.active);
+  const create = location.pathname === '/create-company' || !companies.length;
+  const members = location.pathname === '/members';
   return (
-    <AppShell profile={session.data} rail={<SetupRail />}>
-      <SetupPage />
+    <AppShell
+      key={active?.membershipId}
+      profile={profile}
+      companies={companies}
+      rail={!create && !members && active ? <SetupRail /> : null}
+    >
+      {create ? (
+        <CreateCompany first={!companies.length} />
+      ) : !active ? (
+        <p className="p-5">Choose a company from the top bar to continue.</p>
+      ) : members ? (
+        <Members key={active.membershipId} company={active} />
+      ) : (
+        <SetupPage />
+      )}
     </AppShell>
   );
 }

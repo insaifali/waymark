@@ -3,6 +3,7 @@ export type OrgRole = 'owner' | 'admin' | 'member' | 'viewer';
 export type Action =
   | 'org.update'
   | 'org.delete'
+  | 'org.members.read'
   | 'org.members.manage'
   | 'org.mail.manage'
   | 'org.export'
@@ -24,6 +25,7 @@ export type Action =
 const MATRIX: Record<Action, readonly OrgRole[]> = {
   'org.update': ['owner', 'admin'],
   'org.delete': ['owner'],
+  'org.members.read': ['owner', 'admin', 'member', 'viewer'],
   'org.members.manage': ['owner', 'admin'],
   'org.mail.manage': ['owner', 'admin'],
   'org.export': ['owner'],
@@ -65,4 +67,14 @@ export function canChangeRole(actor: OrgRole, target: OrgRole, newRole: OrgRole)
   if (actor === 'owner') return true;
   if (actor === 'admin') return target !== 'owner' && newRole !== 'owner';
   return false;
+}
+
+/** A null next role means removal. The acting owner must remain in the company. */
+export function canManageMember(
+  actor: OrgRole,
+  target: OrgRole,
+  self: boolean,
+  next: OrgRole | null,
+): boolean {
+  return !self && can(actor, 'org.members.manage') && canChangeRole(actor, target, next ?? target);
 }

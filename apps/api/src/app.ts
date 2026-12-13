@@ -1,3 +1,4 @@
+import { companies } from './routes/companies';
 import type { Auth } from './auth';
 import { accountRoutes, csrf } from './routes/accounts';
 import { loadSession } from './middleware/session';
@@ -59,6 +60,7 @@ export function createApp({ webOrigin, checkDb, auth }: AppOptions) {
   if (auth) {
     app.use('/api/auth', accountRoutes(auth));
     app.use('/api', writeLimiter, loadSession(auth), requireAuth);
+    app.use('/api', companies);
     app.get('/api/session', (req, res) => res.json(req.auth));
   }
 

@@ -205,3 +205,20 @@ export const inviteSchema = z.object({
 });
 
 export const verifyEmailSchema = resetPasswordSchema.pick({ token: true });
+
+export const membershipSchema = z.strictObject({ membershipId: id });
+export const changeRoleSchema = z.strictObject({
+  role: z.enum(['owner', 'admin', 'member', 'viewer']),
+});
+export interface CompanyChoice {
+  membershipId: string;
+  name: string;
+  slug: string;
+  active: boolean;
+}
+export interface MemberView {
+  id: string;
+  name: string;
+  role: z.infer<typeof changeRoleSchema>['role'];
+  self: boolean;
+}

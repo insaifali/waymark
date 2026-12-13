@@ -1,5 +1,8 @@
+import type { CompanyChoice } from '@waymark/shared';
+import { CompanySwitcher } from '../pages/Companies';
 import { useState, type ReactNode } from 'react';
 import {
+  UsersRound,
   Bell,
   CalendarDays,
   ChevronDown,
@@ -20,7 +23,13 @@ import type { OrgRole } from '@waymark/core';
 import { api } from '../lib/api';
 
 const mainNav = [
-  { label: 'Home', icon: Home, active: true },
+  { label: 'Home', icon: Home, href: '/', active: location.pathname === '/' },
+  {
+    label: 'Members',
+    icon: UsersRound,
+    href: '/members',
+    active: location.pathname === '/members',
+  },
   { label: 'My work', icon: ListChecks },
   { label: 'Chats', icon: MessagesSquare, badge: 3 },
   { label: 'Calendar', icon: CalendarDays },
@@ -61,10 +70,10 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <nav aria-label="Main" className="flex h-full flex-col gap-6 overflow-y-auto px-4 py-5">
       <ul className="space-y-1">
-        {mainNav.map(({ label, icon: Icon, active, badge }) => (
+        {mainNav.map(({ label, icon: Icon, active, badge, href }) => (
           <li key={label}>
             <a
-              href="#"
+              href={href ?? '#'}
               onClick={onNavigate}
               aria-current={active ? 'page' : undefined}
               className={cn(
@@ -86,7 +95,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
       <div>
         <div className="mb-2 flex items-center justify-between px-3 text-xs font-semibold uppercase tracking-wider text-muted">
-          Projects
+          Sample projects
           <button
             type="button"
             aria-label="New project"
@@ -172,29 +181,39 @@ export function AppShell({
   children,
   rail,
   profile,
+  companies,
 }: {
   children: ReactNode;
   rail?: ReactNode;
   profile: Profile;
+  companies: CompanyChoice[];
 }) {
+  const active = companies.some((c) => c.active);
   const [signOutFailed, setSignOutFailed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-bg">
       <header className="flex h-16 shrink-0 items-center gap-3 border-b border-border bg-surface px-4 md:px-6">
-        <button
-          type="button"
-          className="rounded-lg p-2 hover:bg-surface-2 lg:hidden"
-          aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-          aria-expanded={menuOpen}
-          onClick={() => setMenuOpen((o) => !o)}
-        >
-          {menuOpen ? <X size={20} aria-hidden /> : <Menu size={20} aria-hidden />}
-        </button>
-        <div className="shrink-0 md:w-[208px]">
+        {active && (
+          <button
+            type="button"
+            className="rounded-lg p-2 hover:bg-surface-2 lg:hidden"
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((o) => !o)}
+          >
+            {menuOpen ? <X size={20} aria-hidden /> : <Menu size={20} aria-hidden />}
+          </button>
+        )}
+        <div className={companies.length ? 'hidden shrink-0 sm:block xl:w-[208px]' : 'shrink-0'}>
           <Logo />
         </div>
-        <label className="relative hidden max-w-md flex-1 md:block">
+        {companies.length > 0 && (
+          <div className="min-w-0 flex-1 sm:max-w-60">
+            <CompanySwitcher companies={companies} />
+          </div>
+        )}
+        <label className="relative hidden max-w-md min-w-0 flex-1 xl:block">
           <span className="sr-only">Search</span>
           <Search
             size={16}
@@ -259,9 +278,11 @@ export function AppShell({
       )}
 
       <div className="flex min-h-0 flex-1">
-        <aside className="hidden w-[256px] shrink-0 border-r border-border bg-surface lg:block">
-          <Sidebar />
-        </aside>
+        {active && (
+          <aside className="hidden w-[256px] shrink-0 border-r border-border bg-surface lg:block">
+            <Sidebar />
+          </aside>
+        )}
         {menuOpen && (
           <div
             className="fixed inset-0 z-40 lg:hidden"

@@ -1,6 +1,6 @@
 import { Prisma } from '@waymark/db';
 import type { ErrorRequestHandler, RequestHandler } from 'express';
-import { HttpError, notFound } from '../lib/errors';
+import { HttpError, notFound, conflict } from '../lib/errors';
 import { logger } from '../lib/logger';
 
 export const notFoundHandler: RequestHandler = (_req, res) => {
@@ -10,6 +10,7 @@ export const notFoundHandler: RequestHandler = (_req, res) => {
 /** Users get a short safe message; details stay in the server log. Fail closed. */
 export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
   if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2025') err = notFound();
+  if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2034') err = conflict();
   if (err instanceof HttpError) {
     const fields = (err as unknown as { fields?: unknown }).fields;
     res

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { can, canChangeRole, canInProject } from './permissions';
+import { can, canManageMember, canChangeRole, canInProject } from './permissions';
 
 describe('can', () => {
   it('only owners and admins manage company mail', () => {
@@ -35,4 +35,14 @@ describe('canChangeRole', () => {
     expect(canChangeRole('admin', 'member', 'admin')).toBe(true);
     expect(canChangeRole('member', 'viewer', 'member')).toBe(false);
   });
+});
+
+it('keeps the acting owner in place and protects owners from admins', () => {
+  expect(canManageMember('owner', 'owner', true, 'member')).toBe(false);
+  expect(canManageMember('owner', 'owner', true, null)).toBe(false);
+  expect(canManageMember('admin', 'owner', false, null)).toBe(false);
+  expect(canManageMember('admin', 'member', false, 'owner')).toBe(false);
+  expect(canManageMember('admin', 'viewer', false, null)).toBe(true);
+  expect(canManageMember('owner', 'member', false, 'owner')).toBe(true);
+  expect(canManageMember('member', 'viewer', false, null)).toBe(false);
 });
