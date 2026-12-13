@@ -1,6 +1,7 @@
 import { it, expect } from 'vitest';
 import {
   mentionSuggestions,
+  filterIssues,
   mentionRanges,
   canRemoveAttachment,
   mentions,
@@ -50,4 +51,17 @@ it('filters at the caret without matching email addresses or previous lines', ()
     { id: '2', start: 9, end: 12 },
     { id: '2', start: 14, end: 17 },
   ]);
+});
+it('filters by workflow category independently of parent and sprint', () => {
+  const rows = [
+    { id: 'p', type: 'task', category: 'done' },
+    { id: 'c', type: 'subtask', category: 'in_progress' },
+    { id: 'a', type: 'task', category: 'todo' },
+  ];
+  const result = filterIssues(rows, { status: 'incomplete', subtasks: false });
+  expect([...result.visible]).toEqual(['c', 'a']);
+  expect(result.counts).toEqual({ all: 3, incomplete: 2, completed: 1 });
+  expect([...filterIssues(rows, { status: 'completed', subtasks: false }).visible]).toEqual(['p']);
+  expect(filterIssues(rows, { status: 'completed', subtasks: true }).visible.size).toBe(0);
+  expect([...filterIssues(rows, { status: 'all', subtasks: true }).visible]).toEqual(['c']);
 });

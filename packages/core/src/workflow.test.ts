@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { allToAll, canTransition, wouldExceedWip, type TransitionRule } from './workflow';
+import {
+  statusProblem,
+  allToAll,
+  canTransition,
+  wouldExceedWip,
+  type TransitionRule,
+} from './workflow';
 
 const transitions: TransitionRule[] = [
   { fromStatusId: 'todo', toStatusId: 'doing' },
@@ -135,4 +141,21 @@ describe('helpers', () => {
     expect(wouldExceedWip(2, 3)).toBe(false);
     expect(wouldExceedWip(99, null)).toBe(false);
   });
+});
+
+it('protects the initial category and unique status names', () => {
+  const list = [
+    { id: '1', name: 'Ready', category: 'todo' },
+    { id: '2', name: 'Done', category: 'done' },
+  ];
+  expect(statusProblem(list, '1', null)).toMatch(/To do/);
+  expect(statusProblem(list, '1', { ...list[0]!, category: 'done' })).toMatch(/To do/);
+  expect(statusProblem(list, null, { name: 'ready', category: 'todo' })).toMatch(/name/);
+  expect(statusProblem(list, '2', null)).toBeNull();
+  expect(statusProblem(list, '1', list[0]!)).toBeNull();
+});
+it('checks capacity for the whole batch', () => {
+  expect(wouldExceedWip(2, 4, 2)).toBe(false);
+  expect(wouldExceedWip(2, 4, 3)).toBe(true);
+  expect(wouldExceedWip(2, null, 30)).toBe(false);
 });

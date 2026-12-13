@@ -1,3 +1,4 @@
+import { Workflow } from './pages/Workflow';
 import { IssueView } from './pages/Issues';
 import { Projects } from './pages/Projects';
 import { JoinCompany, IncomingInvitations } from './pages/Invitations';
@@ -135,6 +136,19 @@ function Workspace() {
             <Route
               path="/projects/new"
               element={create ? <Projects {...projectProps} mode="new" /> : unavailable}
+            />
+            <Route
+              path="/projects/:key/workflow"
+              element={
+                can(profile.orgRole, 'workflow.manage') ? (
+                  <Workflow
+                    key={projectProps.membershipId + pathname}
+                    membershipId={projectProps.membershipId}
+                  />
+                ) : (
+                  unavailable
+                )
+              }
             />
             <Route
               path="/projects/:key/settings"

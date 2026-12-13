@@ -7,6 +7,7 @@ interface ConfirmDialogProps {
   action: string;
   icon?: LucideIcon;
   destructive?: boolean;
+  confirmDisabled?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 }
@@ -16,6 +17,7 @@ export function ConfirmDialog({
   children,
   action,
   destructive = false,
+  confirmDisabled = false,
   icon: Icon = destructive ? UserMinus : ShieldCheck,
   onCancel,
   onConfirm,
@@ -81,9 +83,10 @@ export function ConfirmDialog({
           <button
             type="button"
             className={
-              'min-h-11 rounded-xl px-4 font-bold hover:opacity-90 ' +
+              'min-h-11 rounded-xl px-4 font-bold disabled:opacity-50 hover:opacity-90 ' +
               (destructive ? 'bg-danger text-white dark:text-bg' : 'bg-primary text-primary-fg')
             }
+            disabled={confirmDisabled}
             onClick={onConfirm}
           >
             {action}

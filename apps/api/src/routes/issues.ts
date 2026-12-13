@@ -1,3 +1,4 @@
+import { lockWorkflow } from './workflows';
 import { Router, type Request } from 'express';
 import { randomBytes, randomUUID, createHmac, timingSafeEqual } from 'node:crypto';
 import { mkdir, writeFile, unlink, rename } from 'node:fs/promises';
@@ -9,6 +10,7 @@ import {
   canInProject,
   canRemoveAttachment,
   canTransition,
+  wouldExceedWip,
   rankBetween,
   validParent,
   mentions,
@@ -39,8 +41,11 @@ function parse<T>(schema: z.ZodType<T>, value: unknown) {
   if (!result.success) throw badRequest();
   return result.data;
 }
-async function context(db: Pick<ReturnType<typeof getPrisma>, 'member' | 'project'>, req: Request) {
-  const { membershipId, key, number } = parse(issuePath, req.params);
+export async function issueContext(
+  db: Pick<ReturnType<typeof getPrisma>, 'member' | 'project'>,
+  req: Request,
+) {
+  const { membershipId, key, number } = parse(issuePath, { number: '0', ...req.params });
   const org = req.auth!.orgId!,
     userId = req.auth!.userId;
   const actor = await db.member.findFirstOrThrow({
@@ -79,12 +84,30 @@ async function context(db: Pick<ReturnType<typeof getPrisma>, 'member' | 'projec
     permitted,
   };
 }
+issues.get('/:membershipId/:key', async (req, res) => {
+  const db = getPrisma();
+  const { org, projectId, key } = await issueContext(db, req);
+  const rows = await db.issue.findMany({
+    where: scoped(org, { projectId }),
+    select: { ...summary, parentId: true, assignee: person, dueDate: true },
+    orderBy: [{ updatedAt: 'desc' }, { number: 'desc' }],
+  });
+  res.json(
+    rows.map(({ number, status, assignee, dueDate, ...row }) => ({
+      ...row,
+      key: key + '-' + number,
+      status: status.name,
+      category: status.category,
+      assignee: assignee?.name ?? null,
+      due: dueDate,
+    })),
+  );
+});
+
 issues.get(path, async (req, res) => {
   const db = getPrisma();
-  const { org, userId, projectId, number, where, people, permitted, canDeleteFile } = await context(
-    db,
-    req,
-  );
+  const { org, userId, projectId, number, where, people, permitted, canDeleteFile } =
+    await issueContext(db, req);
   const options = await db.issue.findMany({
     where: scoped(org, { projectId }),
     select: summary,
@@ -92,7 +115,7 @@ issues.get(path, async (req, res) => {
   });
   const statuses = await db.workflowStatus.findMany({
     where: scoped(org, { workflow: scoped(org, { projectId }) }),
-    select: { id: true, name: true },
+    select: { id: true, name: true, color: true },
     orderBy: { position: 'asc' },
   });
   const base = { projectId, people, options, statuses, editable: permitted('issue.update') };
@@ -183,7 +206,7 @@ issues.get(path, async (req, res) => {
 
 // Only a signed, short-lived request from the same account can retrieve the bytes.
 issues.get(path + '/file', async (req, res) => {
-  const { org, userId, where } = await context(getPrisma(), req);
+  const { org, userId, where } = await issueContext(getPrisma(), req);
   const { id, expires, signature } = parse(
     z.strictObject({
       id: z.string().regex(/^[a-z0-9_-]{1,64}$/i),
@@ -240,7 +263,7 @@ issues.post(path, async (req, res) => {
   try {
     const result = await getPrisma().$transaction(async (tx) => {
       const { org, key, number, projectId, where, userId, role, people, permitted, canDeleteFile } =
-        await context(tx, req);
+        await issueContext(tx, req);
       const action =
         cmd.action === 'create'
           ? 'issue.create'
@@ -296,6 +319,14 @@ issues.post(path, async (req, res) => {
           where: scoped(org, { workflow: scope, category: 'todo' as const }),
           orderBy: { position: 'asc' },
         });
+        if (
+          status.wipLimit !== null &&
+          wouldExceedWip(
+            await tx.issue.count({ where: { ...scope, statusId: status.id } }),
+            status.wipLimit,
+          )
+        )
+          throw conflict('The initial status is at its work limit.');
         const last = await tx.issue.findFirst({
           where: { ...scope, statusId: status.id },
           orderBy: { rank: 'desc' },
@@ -315,6 +346,7 @@ issues.post(path, async (req, res) => {
         await audit(created.id, 'Issue created');
         return { key: formatIssueKey(key, created.number) };
       }
+      if (cmd.action === 'status') await lockWorkflow(tx, org, projectId);
       const current = await tx.issue.findFirstOrThrow({
         where,
         include: { status: true, labels: { include: { label: true } } },
@@ -387,6 +419,15 @@ issues.post(path, async (req, res) => {
             issue: current,
           });
           if (!allowed.ok) throw forbidden(allowed.reason);
+          if (next.id === current.statusId) throw badRequest('Choose a different status.');
+          if (
+            next.wipLimit !== null &&
+            wouldExceedWip(
+              await tx.issue.count({ where: { ...scope, statusId: next.id } }),
+              next.wipLimit,
+            )
+          )
+            throw conflict('This status has reached its work limit.');
           const last = await tx.issue.findFirst({
             where: { ...scope, statusId: next.id },
             orderBy: { rank: 'desc' },

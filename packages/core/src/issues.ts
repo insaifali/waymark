@@ -38,3 +38,20 @@ export function attachmentType(name: string, header: number[]) {
 export function canRemoveAttachment(editable: boolean, uploader: boolean, manager: boolean) {
   return editable && (uploader || manager);
 }
+
+export type IssueFilter = { status: 'all' | 'completed' | 'incomplete'; subtasks: boolean };
+export function filterIssues(
+  rows: { id: string; type: string; category: string }[],
+  filter: IssueFilter,
+) {
+  const counts = { all: 0, incomplete: 0, completed: 0 };
+  const visible = new Set<string>();
+  for (const row of rows) {
+    if (filter.subtasks && row.type !== 'subtask') continue;
+    const status = row.category === 'done' ? 'completed' : 'incomplete';
+    counts.all++;
+    counts[status]++;
+    if (filter.status === 'all' || filter.status === status) visible.add(row.id);
+  }
+  return { counts, visible };
+}

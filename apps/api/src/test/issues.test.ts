@@ -173,6 +173,15 @@ it('isolates issues and rejects stale, foreign and unauthorized writes', async (
       .set(headers)
       .expect(200);
     expect(updated.body.issue.children).toHaveLength(1);
+    const list = await client.get(base).set(headers).expect(200);
+    expect(list.body).toContainEqual(
+      expect.objectContaining({
+        id: updated.body.issue.children[0].id,
+        type: 'subtask',
+        parentId: body.issue.id,
+      }),
+    );
+    expect(list.body).toContainEqual(expect.objectContaining({ key: 'TST-2', status: 'Done' }));
     expect(updated.body.issue.status.name).toBe('Done');
     expect(updated.body.issue.activities[0]).toMatchObject({
       field: 'status',

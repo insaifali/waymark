@@ -383,11 +383,18 @@ type Summary = {
   type: string;
   status: { name: string; category: string };
 };
+export type ProjectIssueRow = Pick<
+  WorkspaceIssue,
+  'key' | 'title' | 'type' | 'status' | 'category' | 'assignee' | 'due'
+> & {
+  id: string;
+  parentId: string | null;
+};
 export type IssuePageData = {
   projectId: string;
   editable: boolean;
   people: Person[];
-  statuses: Person[];
+  statuses: (Person & { color: z.infer<typeof statusColor> })[];
   options: Summary[];
   issue:
     | null
@@ -434,3 +441,107 @@ export type IssuePageData = {
 };
 
 export const issueViewerSchema = z.strictObject({ issueId: id, membershipId: id });
+
+export const workflowPath = membershipSchema.extend({
+  key: z.string().regex(/^[A-Z][A-Z0-9]{1,9}$/),
+});
+export const statusColor = z.enum(['slate', 'purple', 'blue', 'green', 'orange', 'pink']);
+export const statusFields = z.strictObject({
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(60)
+    .regex(/^[^\p{Cc}]+$/u),
+  category: z.enum(['todo', 'in_progress', 'done']),
+  color: statusColor,
+  wipLimit: z.number().int().min(1).max(9999).nullable(),
+});
+export const transitionFields = z.strictObject({
+  fromStatusId: id,
+  toStatusId: id,
+  onlyAssignee: z.boolean(),
+  requireAssignee: z.boolean(),
+  requireEstimate: z.boolean(),
+  allowedOrgRoles: z.array(z.enum(['owner', 'admin', 'member'])).max(3),
+});
+const revision = z.string().regex(/^[a-f0-9]{64}$/);
+export const workflowCommand = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('save'),
+    revision,
+    statusId: id.nullable(),
+    fields: statusFields,
+  }),
+  z.strictObject({
+    action: z.literal('reorder'),
+    revision,
+    statusId: id,
+    direction: z.enum(['up', 'down']),
+  }),
+  z.strictObject({
+    action: z.literal('remove'),
+    revision,
+    statusId: id,
+    destination: id.nullable(),
+  }),
+  z.strictObject({
+    action: z.literal('rule'),
+    revision,
+    enabled: z.boolean(),
+    rule: transitionFields,
+  }),
+]);
+export type WorkflowCommand = z.infer<typeof workflowCommand>;
+export type WorkflowView = {
+  revision: string;
+  statuses: (z.infer<typeof statusFields> & { id: string; count: number })[];
+  transitions: z.infer<typeof transitionFields>[];
+};
+
+export const planningCommand = z.discriminatedUnion('action', [
+  z
+    .strictObject({
+      action: z.literal('create'),
+      revision,
+      name: z.string().trim().min(1).max(100),
+      goal: z.string().trim().max(500),
+      start: z.iso.date(),
+      end: z.iso.date(),
+    })
+    .refine((v) => v.end >= v.start, 'End date must follow the start date.'),
+  z.strictObject({ action: z.literal('start'), revision, id }),
+  z.strictObject({ action: z.literal('complete'), revision, id, target: id.nullable() }),
+  z.strictObject({
+    action: z.literal('move'),
+    revision,
+    id,
+    target: id.nullable(),
+    before: id.nullable(),
+  }),
+]);
+export type PlanningCommand = z.infer<typeof planningCommand>;
+export interface PlanningData {
+  revision: string;
+  manage: boolean;
+  sprints: {
+    id: string;
+    name: string;
+    goal: string | null;
+    state: 'planned' | 'active' | 'completed';
+    startDate: string | null;
+    endDate: string | null;
+    committedPoints: number | null;
+  }[];
+  issues: {
+    id: string;
+    number: number;
+    title: string;
+    type: string;
+    parentId: string | null;
+    status: { name: string; category: string; color: z.infer<typeof statusColor> };
+    storyPoints: number | null;
+    sprintId: string | null;
+    assignee: { name: string } | null;
+  }[];
+}

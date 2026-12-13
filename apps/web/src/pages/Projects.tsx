@@ -7,6 +7,7 @@ import {
   Check,
   Ellipsis,
   FolderKanban,
+  GitBranch,
   MessagesSquare,
   Plus,
   UsersRound,
@@ -461,11 +462,19 @@ function ProjectSettings({
           </p>
           <h1 className={heading}>{p.name}</h1>
         </div>
-        {joined && !p.archived && (
-          <Link className={buttonVariants('secondary')} to={'/projects/' + p.key + '/board'}>
-            Open board
-          </Link>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {manage && !p.archived && (
+            <Link className={buttonVariants()} to={'/projects/' + p.key + '/workflow'}>
+              <GitBranch size={16} />
+              Workflow
+            </Link>
+          )}
+          {joined && !p.archived && (
+            <Link className={buttonVariants('secondary')} to={'/projects/' + p.key + '/board'}>
+              Open board
+            </Link>
+          )}
+        </div>
       </div>
       {manage && !p.archived ? (
         <ProjectForm project={p} membershipId={membershipId} />

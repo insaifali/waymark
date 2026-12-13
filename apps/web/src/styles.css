@@ -121,6 +121,15 @@ body {
   border-radius: 8px;
 }
 
+.issue-composer:has(textarea:focus) {
+  border-color: var(--wm-primary);
+  box-shadow: var(--wm-focus);
+}
+
+.issue-composer textarea:focus-visible {
+  box-shadow: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -1,9 +1,16 @@
+import { IssueFilters, defaultFilter } from '../components/IssueFilters';
+import { filterIssues } from '@waymark/core';
+import { Backlog } from './Backlog';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '../lib/api';
+import type { ProjectIssueRow } from '@waymark/shared';
 import { IssueView } from './Issues';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import {
   ArrowRight,
   CalendarDays,
+  CornerDownRight,
   ChevronLeft,
   ChevronRight,
   FolderKanban,
@@ -13,7 +20,7 @@ import {
   Rocket,
   Search,
 } from 'lucide-react';
-import type { WorkspaceProject as Project, WorkspaceIssue as Issue } from '@waymark/shared';
+import type { WorkspaceProject as Project } from '@waymark/shared';
 import { daysLeft } from '@waymark/core';
 import { AvatarStack } from '../components/Avatar';
 import { IssueCard } from '../components/IssueCard';
@@ -62,35 +69,54 @@ export function NotFound() {
   );
 }
 
-function Rows({ items, panel }: { items: Issue[]; panel?: boolean }) {
+function Rows({
+  items,
+  panel,
+  progress,
+}: {
+  items: Omit<ProjectIssueRow, 'id' | 'parentId'>[];
+  panel?: boolean;
+  progress?: string;
+}) {
   return (
     <ul className="space-y-2">
       {items.map((i) => (
         <li key={i.key}>
-          <Link
-            to={panel ? '?issue=' + i.key : '/issues/' + i.key}
-            className="flex items-center gap-3 rounded-xl bg-surface p-3 shadow-card hover:bg-surface-2"
-          >
-            <span
-              aria-hidden
-              className={cn(
-                'w-1 shrink-0 self-stretch rounded-full',
-                i.category === 'done'
-                  ? 'bg-green'
-                  : i.category === 'in_progress'
-                    ? 'bg-orange'
-                    : 'bg-blue',
-              )}
-            />
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold text-muted">
-                {i.key} · {i.status}
-              </p>
-              <p className="mt-1 break-words font-semibold">{i.title}</p>
-            </div>
-            {i.due && <span className="text-xs text-muted">{date(new Date(i.due))}</span>}
-            {i.assignee && <AvatarStack names={[i.assignee]} />}
-          </Link>
+          <div className="flex items-center gap-2">
+            {panel && i.type === 'subtask' && (
+              <CornerDownRight aria-hidden size={17} className="shrink-0 text-primary" />
+            )}
+            <Link
+              to={panel ? '?issue=' + i.key : '/issues/' + i.key}
+              className="flex min-w-0 flex-1 items-center gap-3 rounded-xl bg-surface p-3 shadow-card hover:bg-surface-2"
+            >
+              <span
+                aria-hidden
+                className={cn(
+                  'w-1 shrink-0 self-stretch rounded-full',
+                  i.category === 'done'
+                    ? 'bg-green'
+                    : i.category === 'in_progress'
+                      ? 'bg-orange'
+                      : 'bg-blue',
+                )}
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold text-muted">
+                  {i.type === 'subtask' && (
+                    <span className="mr-2 rounded-md bg-primary-soft px-2 py-0.5 text-primary">
+                      Subtask
+                    </span>
+                  )}
+                  {i.key} · {i.status}
+                  {progress && <span className="ml-2 text-primary">{progress}</span>}
+                </p>
+                <p className="mt-1 break-words font-semibold">{i.title}</p>
+              </div>
+              {i.due && <span className="text-xs text-muted">{date(new Date(i.due))}</span>}
+              {i.assignee && <AvatarStack names={[i.assignee]} />}
+            </Link>
+          </div>
         </li>
       ))}
     </ul>
@@ -307,6 +333,97 @@ export function Chats({ projects }: Data) {
     </section>
   );
 }
+function ProjectIssues({
+  project,
+  membershipId,
+  create,
+}: {
+  project: string;
+  membershipId: string;
+  create: boolean;
+}) {
+  const [filter, setFilter] = useState(defaultFilter);
+  const url = '/api/issues/' + membershipId + '/' + project;
+  const { data, isError, refetch } = useQuery({
+    queryKey: ['issue', url],
+    queryFn: () => api<ProjectIssueRow[]>(url),
+  });
+  if (!data)
+    return isError ? (
+      <Button onClick={() => void refetch()}>Couldn’t load issues. Try again</Button>
+    ) : (
+      <p>Loading issues…</p>
+    );
+  const parents = new Map(data.map((row) => [row.id, row]));
+  const groups = new Map<string, ProjectIssueRow[]>();
+  const { visible, counts } = filterIssues(data, filter);
+  for (const row of data) {
+    const id = row.parentId && parents.has(row.parentId) ? row.parentId : row.id;
+    const children = groups.get(id) ?? [];
+    if (id !== row.id) children.push(row);
+    groups.set(id, children);
+  }
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <IssueFilters counts={counts} value={filter} onChange={setFilter} />
+        {create && (
+          <Link className={buttonVariants()} to="?issue=new">
+            <Plus size={17} />
+            Add issue
+          </Link>
+        )}
+      </div>
+      {data.length > 0 && !visible.size ? (
+        <Empty
+          heading="No matching issues"
+          detail="Choose All or turn off Subtasks only to see more issues."
+        />
+      ) : !data.length ? (
+        <Empty heading="No issues yet" detail="New issues will appear here." />
+      ) : (
+        <div className="space-y-3">
+          {Array.from(groups, ([id, children]) => {
+            const parent = parents.get(id)!;
+            const matches = children.filter((c) => visible.has(c.id));
+            if (!visible.has(id) && !matches.length) return null;
+            return (
+              <div key={id} className="space-y-2">
+                {!visible.has(id) ? (
+                  <Link
+                    className="block break-words font-semibold text-primary hover:underline"
+                    to={'?issue=' + parent.key}
+                  >
+                    Parent · {parent.key} · {parent.title}
+                  </Link>
+                ) : (
+                  <Rows
+                    items={[parent]}
+                    panel
+                    progress={
+                      children.length
+                        ? children.filter((c) => c.category === 'done').length +
+                          ' of ' +
+                          children.length +
+                          ' subtasks done'
+                        : undefined
+                    }
+                  />
+                )}
+                {!!matches.length && (
+                  <div className="ml-2 border-l border-line pl-2 sm:ml-5 sm:pl-4">
+                    <Rows items={matches} panel />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </>
+  );
+}
+
 export function ProjectPage({
   projects,
   manage,
@@ -335,22 +452,25 @@ export function ProjectPage({
         <Empty heading="Team chat" detail="Messaging is coming in a later update." />
       ) : (
         <>
-          <SprintHeader project={p} manage={manage} />
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className={title}>Recent issues</h2>
-            {create && (
-              <Link className={buttonVariants()} to="?issue=new">
-                <Plus size={17} />
-                Add issue
-              </Link>
-            )}
-          </div>
-          <IssueView project={p.key} membershipId={membershipId} />
-          {p.issues.length ? (
-            <Rows items={p.issues} panel />
+          {view === 'backlog' ? (
+            <Backlog
+              key={membershipId + p.key}
+              project={p.key}
+              membershipId={membershipId}
+              create={create}
+            />
           ) : (
-            <Empty heading="No issues yet" detail="New issues will appear here." />
+            <>
+              <SprintHeader project={p} manage={manage} />
+              <ProjectIssues
+                key={p.key}
+                project={p.key}
+                membershipId={membershipId}
+                create={create}
+              />
+            </>
           )}
+          <IssueView project={p.key} membershipId={membershipId} />
         </>
       )}
     </section>

@@ -107,7 +107,7 @@ export function CommentComposer({
   }
   return (
     <form
-      className="relative flex shrink-0 items-end gap-1 rounded-card border border-border bg-surface p-2 shadow-card focus-within:border-primary"
+      className="issue-composer relative flex shrink-0 items-center gap-2 rounded-card border border-border bg-surface p-2 shadow-card"
       onSubmit={(e) => {
         e.preventDefault();
         if (!busy && value.trim()) {
@@ -145,9 +145,9 @@ export function CommentComposer({
         aria-autocomplete="list"
         aria-controls={menu ? listId : undefined}
         aria-activedescendant={menu ? listId + index : undefined}
-        placeholder="Write a comment… @ to mention"
-        className="min-h-11 min-w-0 flex-1 resize-none bg-transparent p-2 leading-6 focus-visible:shadow-none"
-        rows={2}
+        placeholder="Comment… @ to mention"
+        className="max-h-36 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 leading-6 [field-sizing:content]"
+        rows={1}
         maxLength={10000}
         readOnly={busy}
         value={value}

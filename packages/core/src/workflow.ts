@@ -80,6 +80,24 @@ export function allToAll(statusIds: string[]): Array<{ fromStatusId: string; toS
 }
 
 /** WIP limit check for a column (null = no limit). */
-export function wouldExceedWip(currentCount: number, wipLimit: number | null): boolean {
-  return wipLimit !== null && currentCount + 1 > wipLimit;
+export function wouldExceedWip(
+  currentCount: number,
+  wipLimit: number | null,
+  incoming = 1,
+): boolean {
+  return wipLimit !== null && currentCount + incoming > wipLimit;
+}
+
+// New issues start in the first To do status, so one must always remain.
+export function statusProblem(
+  statuses: { id: string; name: string; category: string }[],
+  id: string | null,
+  next: { name: string; category: string } | null,
+) {
+  const others = statuses.filter((s) => s.id !== id);
+  if (next && others.some((s) => s.name.toLowerCase() === next.name.toLowerCase()))
+    return 'Choose a different status name.';
+  if (next?.category !== 'todo' && !others.some((s) => s.category === 'todo'))
+    return 'Keep at least one status in the To do category.';
+  return null;
 }

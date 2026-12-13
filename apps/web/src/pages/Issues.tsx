@@ -1,3 +1,4 @@
+import { statusColors } from '../lib/statusColors';
 import { CommentBubble, CommentComposer } from '../components/IssueComments';
 import { io, type Socket } from 'socket.io-client';
 import type { ServerToClientEvents, ClientToServerEvents } from '@waymark/shared';
@@ -179,6 +180,7 @@ function IssueContent({
   });
   const viewers = useIssueViewers(query.data?.issue?.id, membershipId);
   const [editing, setEditing] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [comment, setComment] = useState('');
@@ -257,7 +259,11 @@ function IssueContent({
       setError('Download unavailable. Try again.');
     }
   }
-  async function upload(file: File) {
+  function upload(file: File) {
+    if (!/\.(png|jpe?g|pdf)$/i.test(file.name)) {
+      setError('Choose a PNG, JPEG or PDF file.');
+      return;
+    }
     if (file.size > 2097152 || !file.size) {
       setError('Choose a file up to 2 MB.');
       return;
@@ -291,9 +297,11 @@ function IssueContent({
     <section
       className={
         panel
-          ? 'mx-auto max-w-6xl space-y-4'
+          ? editing
+            ? 'flex min-h-[calc(100dvh-61px)] flex-col md:min-h-[calc(100dvh-93px)]'
+            : 'mx-auto max-w-6xl space-y-4'
           : editing
-            ? 'space-y-4 p-4'
+            ? 'flex min-h-full flex-col bg-surface'
             : 'min-h-full bg-surface md:flex md:h-full md:flex-col'
       }
     >
@@ -347,15 +355,12 @@ function IssueContent({
             >
               <div className="flex flex-wrap items-center gap-1">
                 <Select
-                  wrapperClassName={
-                    i.status.category === 'done'
-                      ? '[&>svg]:text-success'
-                      : i.status.category === 'in_progress'
-                        ? '[&>svg]:text-sky-ink'
-                        : '[&>svg]:text-primary'
-                  }
+                  wrapperClassName="[&>svg]:text-fg"
                   aria-label="Status"
-                  className={`min-h-11 rounded-full px-4 font-bold ${i.status.category === 'done' ? 'bg-success/15 text-success' : i.status.category === 'in_progress' ? 'bg-blue/15 text-sky-ink' : 'bg-primary-soft text-primary'}`}
+                  className={
+                    'min-h-11 rounded-full px-4 font-bold ' +
+                    statusColors[data.statuses.find((s) => s.id === i.statusId)?.color ?? 'slate']
+                  }
                   value={i.statusId}
                   disabled={!editable || busy}
                   onChange={(e) =>
@@ -518,84 +523,90 @@ function IssueContent({
                       </Button>
                     )}
                   </div>
+                  {!linking && !i.links.length && (
+                    <p className="text-sm text-muted">
+                      Connect related work, show what’s blocking another issue, or flag a duplicate.
+                    </p>
+                  )}
                   {i.links.map((l, n) => (
-                    <div key={n}>
-                      <span className="text-xs text-muted">{l.type}</span>
+                    <div key={n} className="space-y-1">
+                      <p className="text-sm text-muted">
+                        <strong>{label(i.number)}</strong>{' '}
+                        {l.type === 'blocked by' || l.type === 'duplicated by' ? 'is ' : ''}
+                        {l.type} <strong>{label(l.other.number)}</strong>
+                      </p>
                       {show(l.other)}
                     </div>
                   ))}
                   {linking && editable && other.length > 0 && (
-                    <form
-                      className="flex flex-wrap items-center gap-2"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        void save({
-                          ...Object.fromEntries(new FormData(e.currentTarget)),
-                          action: 'link',
-                          version: i.version,
-                        });
-                      }}
-                    >
-                      <Select name="type" aria-label="Relationship" className={field}>
-                        <option value="relates_to">Relates to</option>
-                        <option value="blocks">Blocks</option>
-                        <option value="duplicates">Duplicates</option>
-                      </Select>
-                      <Select
-                        required
-                        name="target"
-                        aria-label="Related issue"
-                        wrapperClassName="flex-1 min-w-32"
-                        className={field}
-                      >
-                        <option value="">Choose issue</option>
-                        {other.map((o) => (
-                          <option key={o.id} value={o.id}>
-                            {label(o.number)} · {o.title}
-                          </option>
-                        ))}
-                      </Select>
-                      <Button type="submit" disabled={busy} variant="secondary">
-                        Link
-                      </Button>
-                    </form>
+                    <LinkIssue issue={i} options={other} label={label} busy={busy} save={save} />
                   )}
                 </div>
               )}
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  {' '}
-                  <h2 className={heading}>
-                    <Paperclip size={18} className="text-amber-ink" />
-                    Attachments{' '}
-                    {i.attachments.length > 0 && (
-                      <span className="rounded-full bg-surface-2 px-2 text-xs text-muted">
-                        {i.attachments.length}
-                      </span>
-                    )}
-                  </h2>
-                  {editable && (
-                    <label
-                      title="PNG, JPEG or PDF · Up to 2 MB"
-                      className="relative inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-lg font-bold text-primary hover:underline focus-within:ring-2 focus-within:ring-primary"
-                    >
-                      <CloudUpload size={17} /> Upload
-                      <input
-                        type="file"
-                        disabled={busy}
-                        className="sr-only"
-                        accept=".png,.jpg,.jpeg,.pdf"
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          if (file) void upload(file);
-                          e.target.value = '';
-                        }}
-                      />
-                    </label>
+              <div
+                className="space-y-3"
+                onDragOver={(event) => {
+                  if (!event.dataTransfer.types.includes('Files')) return;
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = editable && !busy ? 'copy' : 'none';
+                  setDragging(editable && !busy);
+                }}
+                onDragLeave={(event) => {
+                  if (
+                    event.relatedTarget instanceof Node &&
+                    event.currentTarget.contains(event.relatedTarget)
+                  )
+                    return;
+                  setDragging(false);
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  setDragging(false);
+                  if (!editable || busy) return;
+                  const files = event.dataTransfer.files;
+                  if (files.length !== 1) {
+                    setError('Drop one file at a time.');
+                    return;
+                  }
+                  upload(files[0]!);
+                }}
+              >
+                <h2 className={heading}>
+                  <Paperclip size={18} className="text-amber-ink" />
+                  Attachments
+                  {i.attachments.length > 0 && (
+                    <span className="rounded-full bg-surface-2 px-2 text-xs text-muted">
+                      {i.attachments.length}
+                    </span>
                   )}
-                </div>
-                {editable && !i.attachments.length && (
-                  <p className="text-xs text-muted">PNG, JPEG or PDF · Up to 2 MB</p>
+                </h2>
+                {editable && (
+                  <label
+                    className={`flex cursor-pointer flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-xl border border-dashed px-3 py-3 text-sm transition-colors focus-within:ring-2 focus-within:ring-primary ${dragging ? 'border-primary bg-primary-soft' : 'border-border bg-bg/50 hover:border-primary'}`}
+                  >
+                    <CloudUpload size={18} className="text-primary" />
+                    <span>
+                      {dragging ? (
+                        'Drop to upload'
+                      ) : (
+                        <>
+                          Drop a file or <strong className="text-primary">browse</strong>
+                        </>
+                      )}
+                    </span>
+                    <span className="text-xs text-muted">PNG, JPEG or PDF · Up to 2 MB</span>
+                    <input
+                      type="file"
+                      disabled={busy}
+                      className="sr-only"
+                      accept=".png,.jpg,.jpeg,.pdf"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) upload(file);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
                 )}
                 {deletion && (
                   <ConfirmDialog
@@ -794,106 +805,118 @@ function IssueForm({
     });
   }
   return (
-    <form
-      onSubmit={submit}
-      className={
-        i
-          ? 'mx-auto grid max-w-3xl gap-4 rounded-card bg-surface p-5 shadow-card sm:grid-cols-2 sm:p-7'
-          : 'grid gap-3 p-4 sm:grid-cols-2 sm:px-6 sm:py-5'
-      }
-    >
-      {i && <h1 className="text-xl font-bold sm:col-span-2">Edit issue</h1>}
-      <label className="sm:col-span-2">
-        Title
-        <input name="title" required maxLength={200} defaultValue={i?.title} className={field} />
-      </label>
-      <label>
-        Type
-        <Select className={field} value={type} onChange={(e) => setType(e.target.value)}>
-          {issueTypeSchema.options.map((t) => (
-            <option key={t}>{t}</option>
-          ))}
-        </Select>
-      </label>
-      <label>
-        Priority
-        <Select className={field} name="priority" defaultValue={i?.priority ?? 'medium'}>
-          {prioritySchema.options.map((t) => (
-            <option key={t}>{t}</option>
-          ))}
-        </Select>
-      </label>
-      {type === 'subtask' && (
-        <label className="sm:col-span-2">
-          Parent issue
-          <Select
-            className={field}
-            name="parentId"
-            required
-            defaultValue={i?.parentId ?? params.get('parent') ?? ''}
-          >
-            <option value="">Select parent</option>
-            {data.options
-              .filter((o) => o.type !== 'subtask' && o.id !== i?.id)
-              .map((o) => (
-                <option key={o.id} value={o.id}>
-                  #{o.number} · {o.title}
-                </option>
-              ))}
+    <form onSubmit={submit} className={i ? 'flex flex-1 flex-col' : undefined}>
+      <div
+        className={
+          i
+            ? 'grid flex-1 content-start gap-4 p-5 sm:grid-cols-2 sm:px-7 lg:grid-cols-4 [&>label]:min-w-0 [&>label]:space-y-1 [&>label]:text-sm [&>label]:font-semibold [&_input]:font-normal [&_select]:font-normal [&_textarea]:font-normal'
+            : 'grid gap-3 p-4 sm:grid-cols-2 sm:px-6 sm:pt-5'
+        }
+      >
+        {i && (
+          <h1 className="col-span-full flex items-center gap-2 text-xl font-bold">
+            <Pencil size={18} className="text-primary" />
+            Edit issue
+          </h1>
+        )}
+        <label className="col-span-full">
+          Title
+          <input name="title" required maxLength={200} defaultValue={i?.title} className={field} />
+        </label>
+        <label className={i && type !== 'subtask' ? 'lg:col-span-2' : undefined}>
+          Type
+          <Select className={field} value={type} onChange={(e) => setType(e.target.value)}>
+            {issueTypeSchema.options.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
           </Select>
         </label>
-      )}
-      <label className="sm:col-span-2">
-        Description
-        <textarea
-          name="description"
-          maxLength={20000}
-          rows={i ? 5 : 3}
-          className={field}
-          defaultValue={i?.description ?? ''}
-        />
-      </label>
-      <label>
-        Assignee
-        <Select className={field} name="assigneeId" defaultValue={i?.assigneeId ?? ''}>
-          <option value="">Unassigned</option>
-          {data.people.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </Select>
-      </label>
-      <label>
-        Due date
-        <input
-          className={field}
-          name="dueDate"
-          type="date"
-          defaultValue={i?.dueDate?.slice(0, 10)}
-        />
-      </label>
-      <label>
-        Story points
-        <input
-          name="points"
-          type="number"
-          min={0}
-          max={100}
-          defaultValue={i?.storyPoints ?? ''}
-          className={field}
-        />
-      </label>
-      <label>
-        Labels
-        <input
-          className={field}
-          name="labels"
-          placeholder="Separate with commas"
-          defaultValue={i?.labels.join(', ')}
-        />
-      </label>
-      <div className="flex justify-end gap-2 sm:col-span-2">
+        <label className={i && type !== 'subtask' ? 'lg:col-span-2' : undefined}>
+          Priority
+          <Select className={field} name="priority" defaultValue={i?.priority ?? 'medium'}>
+            {prioritySchema.options.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </Select>
+        </label>
+        {type === 'subtask' && (
+          <label className="sm:col-span-2">
+            Parent issue
+            <Select
+              className={field}
+              name="parentId"
+              required
+              defaultValue={i?.parentId ?? params.get('parent') ?? ''}
+            >
+              <option value="">Select parent</option>
+              {data.options
+                .filter((o) => o.type !== 'subtask' && o.id !== i?.id)
+                .map((o) => (
+                  <option key={o.id} value={o.id}>
+                    #{o.number} · {o.title}
+                  </option>
+                ))}
+            </Select>
+          </label>
+        )}
+        <label className="col-span-full">
+          Description
+          <textarea
+            name="description"
+            maxLength={20000}
+            rows={i ? 4 : 3}
+            className={field}
+            defaultValue={i?.description ?? ''}
+          />
+        </label>
+        <label>
+          Assignee
+          <Select className={field} name="assigneeId" defaultValue={i?.assigneeId ?? ''}>
+            <option value="">Unassigned</option>
+            {data.people.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </Select>
+        </label>
+        <label>
+          Due date
+          <input
+            className={field}
+            name="dueDate"
+            type="date"
+            defaultValue={i?.dueDate?.slice(0, 10)}
+          />
+        </label>
+        <label>
+          Story points
+          <input
+            name="points"
+            type="number"
+            min={0}
+            max={100}
+            defaultValue={i?.storyPoints ?? ''}
+            className={field}
+          />
+        </label>
+        <label>
+          Labels
+          <input
+            className={field}
+            name="labels"
+            placeholder="Separate with commas"
+            defaultValue={i?.labels.join(', ')}
+          />
+        </label>
+      </div>
+      <div
+        className={
+          i
+            ? 'sticky bottom-0 z-10 flex justify-end gap-2 border-t border-border bg-surface px-5 py-3 sm:px-7'
+            : 'flex justify-end gap-2 p-4 sm:px-6'
+        }
+      >
         <Button variant="ghost" onClick={cancel}>
           Cancel
         </Button>
@@ -953,5 +976,114 @@ function IssueViewers({ names }: { names: string[] }) {
         <AvatarStack names={names} max={3} size={24} />
       </span>
     </span>
+  );
+}
+
+const relationships = [
+  {
+    value: 'relates_to',
+    label: 'Relates to',
+    help: 'The issues cover connected work. Either can be finished first.',
+  },
+  {
+    value: 'blocks',
+    label: 'Blocks',
+    help: 'Finish this issue first so the other one can be completed. Waymark won’t enforce this order.',
+  },
+  {
+    value: 'duplicates',
+    label: 'Duplicates',
+    help: 'Both issues describe the same work. The other issue is the original.',
+  },
+] as const;
+
+function LinkIssue({
+  issue,
+  options,
+  label,
+  busy,
+  save,
+}: {
+  issue: Detail;
+  options: IssuePageData['options'];
+  label: (number: number) => string;
+  busy: boolean;
+  save: (command: unknown) => void;
+}) {
+  const [target, setTarget] = useState('');
+  const [relation, setRelation] = useState<(typeof relationships)[number]>(relationships[0]);
+  const selected = options.find((o) => o.id === target);
+  return (
+    <form
+      className="space-y-4 rounded-card border border-border bg-bg/60 p-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (selected)
+          save({
+            action: 'link',
+            version: issue.version,
+            type: relation.value,
+            target: selected.id,
+          });
+      }}
+    >
+      <label className="block font-semibold">
+        Which issue do you want to link?
+        <Select
+          required
+          className={field}
+          wrapperClassName="mt-2"
+          value={target}
+          onChange={(e) => setTarget(e.target.value)}
+        >
+          <option value="">Choose another issue</option>
+          {options.map((o) => (
+            <option key={o.id} value={o.id}>
+              {label(o.number)} · {o.title}
+            </option>
+          ))}
+        </Select>
+      </label>
+      <fieldset className="space-y-1">
+        <legend className="mb-2 font-semibold">
+          How does {label(issue.number)} connect to{' '}
+          {selected ? label(selected.number) : 'the other issue'}?
+        </legend>
+        {relationships.map((r) => (
+          <label
+            key={r.value}
+            className="flex cursor-pointer items-start gap-3 rounded-xl px-3 py-2 hover:bg-surface has-checked:bg-primary-soft"
+          >
+            <input
+              type="radio"
+              className="mt-1 size-4 shrink-0 accent-primary"
+              name="relationship"
+              checked={relation.value === r.value}
+              onChange={() => setRelation(r)}
+            />
+            <span>
+              <strong className="block">{r.label}</strong>
+              <span className="text-sm text-muted">{r.help}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <p aria-live="polite" className="text-sm leading-6 empty:hidden">
+        {selected && (
+          <>
+            <strong>
+              {label(issue.number)} · {issue.title}
+            </strong>{' '}
+            <span className="font-bold text-primary">{relation.label.toLowerCase()}</span>{' '}
+            <strong>
+              {label(selected.number)} · {selected.title}
+            </strong>
+          </>
+        )}
+      </p>
+      <Button type="submit" disabled={busy || !selected}>
+        Save link
+      </Button>
+    </form>
   );
 }

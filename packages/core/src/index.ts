@@ -9,3 +9,4 @@ export * from './chat';
 export * from './password';
 export * from './company';
 export * from './issues';
+export * from './planning';
