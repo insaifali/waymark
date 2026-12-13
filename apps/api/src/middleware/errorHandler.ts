@@ -1,3 +1,4 @@
+import { channel } from 'node:diagnostics_channel';
 import { Prisma } from '@waymark/db';
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { HttpError, notFound, conflict } from '../lib/errors';
@@ -26,6 +27,8 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
     res.status(400).json({ error: 'Invalid request.' });
     return;
   }
-  logger.error({ method: req.method }, 'Unhandled request error');
+  const event = { method: req.method, status: 500, at: new Date().toISOString() };
+  channel('waymark.api.error').publish(event);
+  logger.error(event, 'Unhandled request error');
   res.status(500).json({ error: 'Something went wrong. Please try again.' });
 };

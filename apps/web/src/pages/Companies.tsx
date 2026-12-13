@@ -109,7 +109,7 @@ export function CreateCompany({ first }: { first: boolean }) {
     }
   }
   return (
-    <section className="mx-auto my-4 max-w-lg rounded-[24px] border border-border bg-surface p-6 shadow-card sm:my-12 sm:p-10">
+    <section className="page-content creation-page">
       <div className="mb-5 flex items-center gap-3 text-sm font-bold text-primary">
         <span className="grid size-11 place-items-center rounded-xl bg-primary-soft">
           <Building2 size={21} />
@@ -205,7 +205,7 @@ export function Members({ company }: { company: CompanyChoice }) {
     }
   }
   return (
-    <section className="mx-auto max-w-5xl py-3 md:py-6">
+    <section className="page-content">
       <p className="mb-2 break-words font-semibold text-muted">{company.name}</p>
       <div className="mb-6 flex items-center gap-3">
         <h1 className="text-2xl font-extrabold">Company members</h1>

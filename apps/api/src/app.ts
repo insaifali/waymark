@@ -1,3 +1,4 @@
+import { privacyRoutes } from './routes/privacy';
 import { notifications } from './routes/notifications';
 import { chats } from './routes/chat';
 import { boardRoutes } from './routes/board';
@@ -20,7 +21,7 @@ import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import { logger } from './lib/logger';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
-import { writeLimiter } from './middleware/rateLimit';
+import { writeLimiter, userLimiter } from './middleware/rateLimit';
 import { healthRouter, type DbCheck } from './routes/health';
 
 export interface AppOptions {
@@ -78,7 +79,8 @@ export function createApp({ webOrigin, checkDb, auth, mail }: AppOptions) {
   if (auth) {
     if (mail) app.post('/api/unsubscribe', writeLimiter, unsubscribe(mail.env));
     app.use('/api/auth', accountRoutes(auth));
-    app.use('/api', writeLimiter, loadSession(auth), requireAuth);
+    app.use('/api', writeLimiter, loadSession(auth), requireAuth, userLimiter);
+    app.use('/api/privacy', privacyRoutes(auth));
     app.use('/api/notifications', notifications);
     app.use('/api/preferences', preferences);
     app.use('/api', companies);

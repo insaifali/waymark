@@ -144,14 +144,18 @@ export function AccountPage({ path }: { path: AccountPath }) {
   const field =
     'mt-2 h-12 w-full rounded-xl border border-muted/40 bg-surface pl-11 pr-3 text-base sm:text-sm font-medium placeholder:text-muted/80 hover:border-muted focus:border-primary focus:shadow-[var(--wm-focus)] transition-colors';
   return (
-    <div className="grid min-h-dvh bg-surface lg:grid-cols-[53%_47%]">
+    <div className="account-entry grid min-h-dvh bg-surface lg:grid-cols-[53%_47%]">
       <div
         className="flex flex-col"
         data-password-form={((signup || reset) && !done && !needsLink) || undefined}
       >
-        <header className="flex items-center justify-between px-6 py-6 sm:px-10 lg:px-12 lg:py-9">
+        <header className="flex flex-wrap items-center justify-between gap-3 px-5 py-6 sm:px-10 lg:px-12 lg:py-9">
           <Logo />
-          <ThemeToggle />
+          <nav className="flex items-center gap-3 text-xs font-semibold text-muted">
+            <a href="/privacy">Privacy</a>
+            <a href="/terms">Terms</a>
+            <ThemeToggle />
+          </nav>
         </header>
         <main className="my-auto w-full px-6 pt-5 pb-16 sm:px-10 lg:pb-16">
           <section className="mx-auto max-w-[400px] motion-safe:animate-[arrive_320ms_ease-out]">

@@ -45,7 +45,7 @@ export function Preferences({ userId }: { userId: string }) {
     },
   });
   return (
-    <section className="mx-auto max-w-3xl">
+    <section className="page-content">
       <h1 className="text-2xl font-bold">Notification preferences</h1>
       <p className="mt-2 text-sm text-muted">
         Choose how Waymark reaches you across all your companies. Changes save automatically.

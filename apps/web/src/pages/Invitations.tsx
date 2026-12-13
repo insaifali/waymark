@@ -210,7 +210,7 @@ export function IncomingInvitations({
     }
   }
   return (
-    <section className="mx-auto mt-8 max-w-lg rounded-card bg-surface p-6 shadow-card">
+    <section className="page-content creation-page">
       <MailPlus className="mb-4 text-primary" size={30} aria-hidden />
       <h1 className="text-2xl font-bold">Join your team</h1>
       <p className="mt-2 text-muted">

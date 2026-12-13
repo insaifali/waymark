@@ -1,3 +1,4 @@
+import { useCompletion } from '../components/Completion';
 import { createPortal } from 'react-dom';
 import { useRef, useState, useLayoutEffect } from 'react';
 import { Link } from 'react-router';
@@ -243,7 +244,8 @@ function Column({
     <section
       ref={setNodeRef}
       aria-label={status.name}
-      className={`min-h-56 w-full shrink-0 snap-start space-y-3 rounded-2xl border bg-surface-2/70 p-3 md:w-auto md:min-w-[17rem] md:flex-1 ${highlight ? 'border-primary bg-primary-soft' : 'border-border'}`}
+      data-tone={status.color === 'slate' ? status.category : status.color}
+      className={`board-lane min-h-56 w-full shrink-0 snap-start space-y-3 rounded-2xl border bg-surface-2/70 p-3 md:w-auto md:min-w-[17rem] md:flex-1 ${highlight ? 'border-primary bg-primary-soft' : 'border-border'}`}
     >
       <div className="flex items-center justify-between gap-2">
         <h3 className={`break-words rounded-lg px-2 py-1 text-sm font-bold ${statusTone(status)}`}>
@@ -308,6 +310,7 @@ export function Board({
   const [filter, setFilter] = useState(defaultFilter);
   const [pending, setPending] = useState<Card[] | null>(null);
   const [error, setError] = useState('');
+  const { celebrate, badge } = useCompletion();
   const [notice, setNotice] = useState('');
   const [drag, setDrag] = useState<BoardData | null>(null);
   const [active, setActive] = useState<Card | null>(null);
@@ -411,6 +414,11 @@ export function Board({
           strip.current.scrollLeft +=
             dest.getBoundingClientRect().left - strip.current.getBoundingClientRect().left;
       }
+      if (
+        statuses.find((s) => s.id === statusId)?.category === 'done' &&
+        statuses.find((s) => s.id === card.statusId)?.category !== 'done'
+      )
+        celebrate(project + '-' + card.number);
       setNotice(project + '-' + card.number + ' moved to ' + heading(statusId));
       await Promise.all(
         ['issue', 'session'].map((k) => cache.invalidateQueries({ queryKey: [k] })),
@@ -485,6 +493,7 @@ export function Board({
           </Button>
         </div>
       )}
+      {badge}
       {!visible.size && (
         <p className="text-sm text-muted">
           {cards.length

@@ -1,3 +1,4 @@
+import { WorkspaceBanner } from '../components/WorkspaceBanner';
 import { Select } from '../components/Select';
 import { Reports, Export } from './Reports';
 import { upNext } from '@waymark/core';
@@ -15,6 +16,12 @@ import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import {
   ArrowRight,
+  ChartColumn,
+  Columns3,
+  ListTodo,
+  Settings2,
+  Sparkles,
+  History,
   CalendarDays,
   CornerDownRight,
   ChevronLeft,
@@ -115,7 +122,20 @@ function Rows({
                       Subtask
                     </span>
                   )}
-                  {i.key} · {i.status}
+                  {i.key}{' '}
+                  <span
+                    className={cn(
+                      'ml-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-bold',
+                      i.category === 'done'
+                        ? 'bg-green/15 text-success'
+                        : i.category === 'in_progress'
+                          ? 'bg-orange/15 text-amber-ink'
+                          : 'bg-blue/10 text-sky-ink',
+                    )}
+                  >
+                    <span className="size-1.5 rounded-full bg-current" />
+                    {i.status}
+                  </span>
                   {progress && <span className="ml-2 text-primary">{progress}</span>}
                 </p>
                 <p className="mt-1 break-words font-semibold">{i.title}</p>
@@ -134,6 +154,15 @@ export function MyWork(data: Data) {
   const [params, setParams] = useSearchParams();
   const all = issues(data);
   const mine = all.filter((i) => i.assigned);
+  const progress = [
+    { name: 'To do', count: mine.filter((i) => i.category === 'todo').length, color: 'bg-blue' },
+    {
+      name: 'In progress',
+      count: mine.filter((i) => i.category === 'in_progress').length,
+      color: 'bg-orange',
+    },
+    { name: 'Done', count: mine.filter((i) => i.category === 'done').length, color: 'bg-green' },
+  ];
   const tabs = [
     {
       name: 'To do',
@@ -151,6 +180,27 @@ export function MyWork(data: Data) {
   return (
     <section>
       <h2 className={title}>My work</h2>
+      <div className="my-4 rounded-card bg-surface p-5 shadow-card">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 font-bold">
+          <span>Assigned to me</span>
+          <span className="text-sm text-muted">
+            {mine.length} {mine.length === 1 ? 'issue' : 'issues'}
+          </span>
+        </div>
+        <div className="flex h-2.5 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+          {progress.map((item) => (
+            <span key={item.name} style={{ flexGrow: item.count }} className={item.color} />
+          ))}
+        </div>
+        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs font-semibold text-muted">
+          {progress.map((item) => (
+            <span key={item.name} className="flex items-center gap-2">
+              <span className={cn('size-2 rounded-full', item.color)} />
+              {item.name} <strong className="text-fg">{item.count}</strong>
+            </span>
+          ))}
+        </div>
+      </div>
       <div className="my-3 flex flex-wrap gap-1" role="group" aria-label="Filter my work">
         {tabs.map((t) => (
           <Button
@@ -164,7 +214,7 @@ export function MyWork(data: Data) {
             <span
               className={cn(
                 'rounded-full px-2 text-xs',
-                t.name === selected ? 'bg-ink text-ink-fg' : 'bg-primary-soft text-primary',
+                t.name === selected ? 'bg-surface text-primary' : 'bg-primary-soft text-primary',
               )}
             >
               {t.items.length}
@@ -187,7 +237,7 @@ export function MyWork(data: Data) {
 function SprintHeader({ project, manage }: { project: Project; manage: boolean }) {
   const sprint = project.sprint;
   return (
-    <Card className="flex-row flex-wrap items-center gap-4">
+    <Card className="sprint-overview flex-row flex-wrap items-center gap-4">
       <div className="grid size-12 place-items-center rounded-2xl bg-primary-soft text-primary">
         <Rocket size={24} />
       </div>
@@ -232,12 +282,13 @@ export function Home({
   const all = issues({ projects });
   const next = upNext(all);
   return (
-    <div className="workspace-page space-y-8">
+    <div className="workspace-page space-y-6">
       <section>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-2xl font-extrabold">Home</h1>
-          <span className="truncate text-sm font-semibold text-muted">{company}</span>
-        </div>
+        <WorkspaceBanner
+          company={company}
+          projects={projects.length}
+          open={all.filter((i) => i.category !== 'done').length}
+        />
         {current ? (
           <SprintHeader project={current} manage={manage} />
         ) : (
@@ -263,7 +314,10 @@ export function Home({
         )}
       </section>
       <section>
-        <h2 className={cn(title, 'mb-4')}>Up next</h2>
+        <h2 className={cn(title, 'mb-4 flex items-center gap-2')}>
+          <Sparkles size={20} className="text-purple" />
+          Up next <span className="text-sm text-muted">({next.length})</span>
+        </h2>
         {next.length ? (
           <div className="grid gap-4 sm:grid-cols-2">
             {next.map((i) => (
@@ -298,7 +352,10 @@ export function Home({
       {!!all.length && (
         <section>
           <div className="mb-4 flex items-center justify-between">
-            <h2 className={title}>Recently updated</h2>
+            <h2 className={cn(title, 'flex items-center gap-2')}>
+              <History size={19} className="text-sky-ink" />
+              Recently updated
+            </h2>
             <Link to="/search" className={link}>
               All issues <ArrowRight size={16} />
             </Link>
@@ -316,29 +373,22 @@ export function Home({
     </div>
   );
 }
-function ProjectList({ projects, chat = false }: Data & { chat?: boolean }) {
+function ProjectList({ projects }: Data) {
   return (
-    <ul className="space-y-2">
+    <ul className="project-directory">
       {projects.map((p) => (
         <li key={p.key}>
           <Link
             className="flex min-h-16 items-center gap-3 rounded-card bg-surface p-4 shadow-card hover:bg-surface-2"
-            to={chat ? '/projects/' + p.key + '/chat' : board(p)}
+            to={board(p)}
           >
             <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue/15 text-sky-ink">
-              {chat ? <MessagesSquare size={19} /> : <FolderKanban size={19} />}
+              <FolderKanban size={19} />
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate font-bold">{p.name}</p>
-              <p className="text-xs text-muted">
-                {p.key} · {chat ? 'Team chat' : 'Board'}
-              </p>
+              <p className="text-xs text-muted">{p.key} · Board</p>
             </div>
-            {chat && p.unread > 0 && (
-              <span className="rounded-full bg-primary px-2 text-xs font-bold text-primary-fg">
-                {p.unread}
-              </span>
-            )}
             <AvatarStack names={p.members} max={2} size={24} />
             <ArrowRight size={16} className="shrink-0 text-muted" />
           </Link>
@@ -348,16 +398,80 @@ function ProjectList({ projects, chat = false }: Data & { chat?: boolean }) {
   );
 }
 export function Chats({ projects }: Data) {
-  const channels = projects.filter((p) => p.chat);
+  const channels = projects
+    .filter((p) => p.chat)
+    .sort((a, b) => Number(b.unread > 0) - Number(a.unread > 0));
+  const unread = channels.reduce((n, p) => n + p.unread, 0);
+  const [search, setSearch] = useState('');
+  const visible = channels.filter((p) =>
+    (p.key + ' ' + p.name).toLowerCase().includes(search.trim().toLowerCase()),
+  );
   return (
-    <section className="space-y-4">
-      <h1 className={title}>Chats</h1>
-      {channels.length ? (
-        <ProjectList projects={channels} chat />
+    <section className="space-y-5">
+      <header className="workspace-banner flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5 sm:p-7">
+        <div>
+          <h1 className="flex items-center gap-2 text-2xl font-extrabold">
+            <MessagesSquare size={25} /> Chats
+          </h1>
+          <p className="mt-1 text-sm font-semibold">
+            {channels.length} project {channels.length === 1 ? 'chat' : 'chats'} ·{' '}
+            {unread ? unread + ' unread' : 'All caught up'}
+          </p>
+        </div>
+        {channels.length > 0 && (
+          <label className="relative w-full sm:w-72">
+            <Search size={17} className="absolute left-3 top-3.5 text-muted" />
+            <input
+              type="search"
+              aria-label="Find a project chat"
+              placeholder="Find a project chat"
+              className="h-11 w-full rounded-xl bg-surface pl-10 pr-3 text-base text-fg placeholder:text-muted sm:text-sm"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </label>
+        )}
+      </header>
+      {visible.length ? (
+        <ul className="project-directory project-cards">
+          {visible.map((p) => (
+            <li key={p.key}>
+              <Link
+                to={'/projects/' + p.key + '/chat'}
+                className="block rounded-card bg-surface p-5 shadow-card"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="chat-mark grid size-11 shrink-0 place-items-center rounded-2xl text-sm font-extrabold text-white">
+                    {p.key.slice(0, 3)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="truncate text-base font-extrabold">{p.name}</h2>
+                    <p className="text-xs text-muted">{p.key} · Team chat</p>
+                  </div>
+                  {p.unread > 0 && (
+                    <span className="rounded-full bg-primary px-2 py-1 text-xs font-bold text-primary-fg">
+                      {p.unread} unread
+                    </span>
+                  )}
+                </div>
+                <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
+                  <AvatarStack names={p.members} max={4} size={28} />
+                  <span className="flex items-center gap-2 text-sm font-bold text-primary">
+                    Open chat <ArrowRight size={16} />
+                  </span>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
       ) : (
         <Empty
-          heading="No project chats"
-          detail="Your project channels will appear here when you join a team."
+          heading={channels.length ? 'No matching chats' : 'No project chats'}
+          detail={
+            channels.length
+              ? 'Try a project name or key.'
+              : 'Your project channels will appear here when you join a team.'
+          }
         />
       )}
     </section>
@@ -518,13 +632,25 @@ export function ProjectPage({
           </div>
         )}
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="project-tabs flex flex-wrap gap-1">
         {['board', 'backlog', ...(p.chat ? ['chat'] : []), 'reports', 'settings'].map((tab) => (
           <Link
             key={tab}
+            aria-current={tab === view ? 'page' : undefined}
             className={cn(buttonVariants(tab === view ? 'default' : 'ghost'), 'capitalize')}
             to={'/projects/' + p.key + '/' + tab}
           >
+            {tab === 'board' ? (
+              <Columns3 size={16} />
+            ) : tab === 'backlog' ? (
+              <ListTodo size={16} />
+            ) : tab === 'chat' ? (
+              <MessagesSquare size={16} />
+            ) : tab === 'reports' ? (
+              <ChartColumn size={16} />
+            ) : (
+              <Settings2 size={16} />
+            )}
             {tab}
             {tab === 'chat' && p.unread > 0 && (
               <span className="rounded-full bg-primary px-2 text-xs text-primary-fg">

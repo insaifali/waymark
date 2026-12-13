@@ -226,7 +226,7 @@ function MailForm({
     }
   }
   return (
-    <section className="mx-auto max-w-3xl py-3 md:py-5">
+    <section className="page-content">
       <p className="mb-2 break-words text-sm font-semibold text-muted">
         {setup ? 'Step 3 of 3' : 'Company settings'} · {company.name}
       </p>

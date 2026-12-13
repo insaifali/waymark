@@ -651,3 +651,40 @@ export interface ProjectReport {
     burn: import('@waymark/core').BurndownPoint[];
   }[];
 }
+
+export const profileTheme = z.strictObject({ theme: z.enum(['light', 'dark', 'system']) });
+export const retentionChange = z.strictObject({
+  days: z.union([z.literal(90), z.literal(365), z.null()]),
+});
+const currentPassword = z.string().min(1).max(256);
+export const changePasswordSchema = z
+  .strictObject({
+    currentPassword: signInSchema.shape.password,
+    newPassword: password,
+  })
+  .refine((data) => data.currentPassword !== data.newPassword, 'Choose a different new password.');
+export const deleteAccount = z.strictObject({
+  confirmation: z.literal('DELETE'),
+  password: currentPassword,
+});
+export const deleteCompany = z.strictObject({
+  confirmation: z.string().min(1).max(200),
+  password: currentPassword,
+});
+export interface PrivacyInfo {
+  theme: 'light' | 'dark' | 'system' | null;
+  owned: string[];
+  company: null | {
+    name: string;
+    membershipId: string;
+    days: number | null;
+    deleteAfter: string | null;
+  };
+}
+export interface AuditEntry {
+  id: string;
+  action: string;
+  actor: string;
+  targetType: string | null;
+  createdAt: string;
+}

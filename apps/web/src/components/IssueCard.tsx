@@ -34,7 +34,10 @@ export interface IssueCardProps {
 /** Board / lineup card: coloured left bar, title, two-line summary, avatars and counters. */
 export function IssueCard(p: IssueCardProps) {
   return (
-    <article className="relative flex min-h-[148px] flex-col overflow-hidden rounded-card bg-surface p-4 pl-5 shadow-card">
+    <article
+      data-tone={p.accent}
+      className="issue-tile relative flex min-h-[148px] flex-col overflow-hidden rounded-card bg-surface p-4 pl-5 shadow-card"
+    >
       <span
         aria-hidden
         className={cn('absolute inset-y-3 left-0 w-1 rounded-r-full', bar[p.accent])}

@@ -2,7 +2,10 @@ import { Moon, Sun } from 'lucide-react';
 import { useTheme } from './ThemeProvider';
 
 /** Light/dark switch in the top bar. Keyboard accessible, announces its state. */
-export function ThemeToggle() {
+export function ThemeToggle({
+  save,
+  disabled,
+}: { save?: (value: 'dark' | 'light') => void; disabled?: boolean } = {}) {
   const { theme, toggle } = useTheme();
   const dark = theme === 'dark';
   return (
@@ -11,7 +14,8 @@ export function ThemeToggle() {
       role="switch"
       aria-checked={dark}
       aria-label="Dark theme"
-      onClick={toggle}
+      disabled={disabled}
+      onClick={() => (save ? save(dark ? 'light' : 'dark') : toggle())}
       className="theme-toggle relative inline-flex h-9 w-16 shrink-0 items-center rounded-full border border-border bg-surface-2 p-1 transition-colors"
     >
       <span

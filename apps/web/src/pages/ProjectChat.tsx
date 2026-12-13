@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import {
   ArrowLeft,
+  MessagesSquare,
   Paperclip,
   Download,
   Search,
@@ -28,7 +29,7 @@ import {
 import type { ChatPerson, ChatRow, WorkspaceProject } from '@waymark/shared';
 import { api, API_URL } from '../lib/api';
 import { useChat } from '../lib/useChat';
-import { Avatar } from '../components/Avatar';
+import { Avatar, AvatarStack } from '../components/Avatar';
 import { Button } from '../components/ui/button';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 
@@ -136,15 +137,16 @@ function Bubble({
     <div className={'flex items-start gap-2 ' + (mine ? 'flex-row-reverse' : '')}>
       {!mine && <Person name={name} online={online.includes(m.senderId)} />}
       <article
-        className={`relative max-w-[85%] rounded-2xl border border-border py-2 pl-3 pr-11 shadow-sm sm:max-w-[74%] ${mine ? 'rounded-tr-sm bg-primary-soft' : 'rounded-tl-sm bg-surface'}`}
+        data-mine={mine}
+        className={`chat-bubble relative min-w-0 max-w-[85%] rounded-[19px] border border-border bg-surface py-2.5 pl-4 pr-11 shadow-sm sm:max-w-[74%] ${mine ? 'rounded-tr-[5px]' : 'rounded-tl-[5px]'}`}
       >
-        {!mine && <p className="mb-1 text-xs font-bold text-primary">{name}</p>}
+        {!mine && <p className="mb-1 text-[13px] font-extrabold text-primary">{name}</p>}
         {m.deletedAt ? (
           <p className="text-sm italic text-muted">Message deleted</p>
         ) : (
           <>
             {m.replyTo && (
-              <blockquote className="mb-1 max-w-md rounded-lg border-l-4 border-primary bg-bg/60 px-3 py-2 text-sm">
+              <blockquote className="mb-2 max-w-md rounded-lg border-l-4 border-primary bg-bg/60 px-3 py-2 text-sm">
                 <strong className="text-xs text-primary">
                   {m.replyTo.sender?.name ?? 'Project'}
                 </strong>
@@ -156,9 +158,11 @@ function Bubble({
             {m.fileName && (
               <a
                 href={API_URL + '/api/chat/' + m.channelId + '/' + m.id + '/file'}
-                className="my-1 flex items-center gap-3 rounded-xl border border-border bg-surface/80 p-3 text-primary hover:bg-surface"
+                className="my-1 flex items-center gap-2 rounded-xl border border-border bg-bg p-2 text-primary hover:bg-primary-soft sm:gap-3"
               >
-                <Paperclip size={18} className="shrink-0" />
+                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-orange/20 text-amber-ink">
+                  <Paperclip size={18} />
+                </span>
                 <span className="min-w-0 flex-1">
                   <strong className="block truncate text-sm">{m.fileName}</strong>
                   <span className="text-xs text-muted">
@@ -453,7 +457,7 @@ export function ProjectChat({
         setDragging(false);
         selectFile(e.dataTransfer.files);
       }}
-      className="fixed inset-x-0 top-0 z-40 flex h-dvh min-h-0 flex-col bg-bg md:relative md:z-auto md:h-full"
+      className="project-chat fixed inset-x-0 top-0 z-40 flex h-dvh min-h-0 flex-col bg-bg md:relative md:z-auto md:h-full"
     >
       {dragging && (
         <div className="pointer-events-none absolute inset-3 z-50 grid place-content-center justify-items-center gap-2 rounded-2xl border-2 border-dashed border-primary bg-surface/95 text-primary">
@@ -470,22 +474,35 @@ export function ProjectChat({
         >
           <ArrowLeft size={19} />
         </Link>
-        <span className="hidden size-11 place-items-center rounded-xl bg-primary-soft font-bold text-primary sm:grid">
+        <span className="chat-mark grid size-10 shrink-0 place-items-center rounded-2xl text-sm font-extrabold text-white sm:size-11">
           {project.key.slice(0, 3)}
         </span>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate font-bold">{project.name}</h1>
-          <p role="status" className="truncate text-xs text-muted">
+          <h1 className="truncate text-base font-extrabold">{project.name}</h1>
+          <p role="status" className="truncate text-xs font-medium text-muted">
+            <span
+              aria-hidden
+              className={
+                'mr-1.5 inline-block size-2 rounded-full ' + (socket ? 'bg-green' : 'bg-orange')
+              }
+            />
             {!socket
               ? 'Connecting…'
               : typing.length
                 ? typing.join(', ') + (typing.length === 1 ? ' is typing…' : ' are typing…')
-                : people.length + ' members · ' + online.length + ' online'}
+                : people.length +
+                  (people.length === 1 ? ' member · ' : ' members · ') +
+                  online.length +
+                  ' online'}
           </p>
         </div>
+        <div className="mr-2 hidden lg:block">
+          <AvatarStack names={people.slice(0, 4).map((p) => p.name)} max={4} size={30} />
+        </div>
         <Button
+          aria-expanded={search}
           variant={search ? 'secondary' : 'ghost'}
-          className="px-3"
+          className="size-11 px-0 text-primary"
           aria-label="Search messages"
           onClick={() => {
             setSearch(!search);
@@ -498,8 +515,9 @@ export function ProjectChat({
           <Search size={19} />
         </Button>
         <Button
+          aria-expanded={roster}
           variant={roster ? 'secondary' : 'ghost'}
-          className="px-3"
+          className="size-11 px-0 text-success"
           aria-label="Team members"
           onClick={() => setRoster(!roster)}
         >
@@ -559,15 +577,25 @@ export function ProjectChat({
           ) : !first ? (
             <p>Loading chat…</p>
           ) : !messages.length ? (
-            <p className="py-10 text-center text-muted">
-              {term ? 'No matching messages.' : 'Start the conversation with your team.'}
-            </p>
+            <div className="mx-auto grid max-w-md justify-items-center gap-3 py-10 text-center">
+              <span className="chat-mark grid size-16 place-items-center rounded-[22px] text-white">
+                <MessagesSquare size={30} />
+              </span>
+              <p className="text-lg font-extrabold">
+                {term ? 'No matching messages.' : 'Start the conversation'}
+              </p>
+              <p className="text-sm text-muted">
+                {term
+                  ? 'Try a shorter phrase.'
+                  : 'Send a message, share a file or type @ to mention someone on the team.'}
+              </p>
+            </div>
           ) : null}
           {messages.map((m, i) => (
             <div key={m.id}>
               {(!i || day(messages[i - 1]!.createdAt) !== day(m.createdAt)) && (
-                <div className="my-4 text-center">
-                  <span className="rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold text-muted">
+                <div className="my-4 flex items-center justify-center gap-3 before:h-px before:max-w-24 before:flex-1 before:bg-border after:h-px after:max-w-24 after:flex-1 after:bg-border">
+                  <span className="rounded-full border border-border bg-surface px-3 py-1 text-xs font-bold text-muted shadow-sm">
                     {day(m.createdAt)}
                   </span>
                 </div>
@@ -603,7 +631,7 @@ export function ProjectChat({
             ))}
         </div>
       </div>
-      <footer className="relative shrink-0 border-t border-border bg-surface px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <footer className="relative shrink-0 px-3 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         {away && (
           <button
             aria-label="Jump to latest"
@@ -613,7 +641,7 @@ export function ProjectChat({
             <ArrowDown size={19} />
           </button>
         )}
-        <div className="mx-auto max-w-4xl">
+        <div className="relative mx-auto max-w-4xl">
           {chat.failed && (
             <div role="alert">
               {chat.failed}
@@ -684,7 +712,7 @@ export function ProjectChat({
             </div>
           )}
           <form
-            className="flex items-end gap-2"
+            className="chat-composer flex items-end gap-1 rounded-[22px] border border-border bg-surface p-1.5 shadow-card sm:gap-2"
             onSubmit={(e) => {
               e.preventDefault();
               void submit();
@@ -708,7 +736,7 @@ export function ProjectChat({
                   aria-label="Attach file"
                   title="Attach or drop a PNG, JPEG or PDF up to 2 MB"
                   onClick={() => picker.current?.click()}
-                  className="grid size-12 shrink-0 place-items-center rounded-full text-primary hover:bg-primary-soft"
+                  className="grid size-11 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary hover:bg-purple/20"
                 >
                   <Paperclip size={21} />
                 </button>
@@ -717,9 +745,9 @@ export function ProjectChat({
             <textarea
               ref={composer}
               rows={1}
-              className="min-h-12 max-h-32 min-w-0 flex-1 resize-none rounded-2xl bg-surface-2 px-4 py-3 text-base [field-sizing:content]"
+              className="min-h-11 max-h-32 min-w-0 flex-1 resize-none bg-transparent px-1 py-2.5 text-base leading-6 sm:px-2 [field-sizing:content]"
               aria-label="Message"
-              placeholder="Message your team… @ to mention"
+              placeholder="Message or @mention…"
               value={draft}
               maxLength={4000}
               disabled={busy}
@@ -745,7 +773,7 @@ export function ProjectChat({
               type="submit"
               disabled={(!draft.trim() && (!pending || action?.kind === 'edit')) || busy}
               aria-label={action?.kind === 'edit' ? 'Save message' : 'Send message'}
-              className="size-12 rounded-full px-0"
+              className="size-11 rounded-2xl px-0"
             >
               {action?.kind === 'edit' ? <Check /> : <Send size={19} />}
             </Button>

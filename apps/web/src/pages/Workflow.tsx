@@ -124,7 +124,7 @@ export function Workflow({ membershipId }: { membershipId: string }) {
     />
   );
   return (
-    <section className="mx-auto max-w-4xl space-y-5">
+    <section className="page-content space-y-5">
       <Link
         to={'/projects/' + key + '/settings'}
         className="inline-flex min-h-11 items-center gap-2 font-semibold text-primary"
@@ -152,12 +152,12 @@ export function Workflow({ membershipId }: { membershipId: string }) {
           </Button>
         )}
       </div>
-      <div className="flex gap-1 rounded-xl bg-surface p-1 shadow-card sm:w-fit">
+      <div className="flex flex-wrap gap-1 rounded-xl bg-surface p-1 shadow-card sm:w-fit">
         {['Statuses', 'Transition rules'].map((name, n) => (
           <Button
             key={name}
             disabled={busy}
-            className="flex-1 px-3"
+            className="flex-auto px-3"
             aria-pressed={rules === !!n}
             variant={rules === !!n ? 'secondary' : 'ghost'}
             onClick={() => switchTab(!!n)}

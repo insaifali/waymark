@@ -1,3 +1,5 @@
+import { SidebarHint } from './SidebarHint';
+import { useProfileSettings } from '../pages/Privacy';
 import { listenForAudioGesture, playNotification, previewSound } from '../lib/notificationSound';
 import { useInbox } from '../pages/Notifications';
 import { io, type Socket } from 'socket.io-client';
@@ -9,6 +11,10 @@ import type { CompanyChoice, WorkspaceProject } from '@waymark/shared';
 import { CompanySwitcher } from '../pages/Companies';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
+  PanelLeftClose,
+  PanelLeftOpen,
+  CircleHelp,
+  ShieldCheck,
   UsersRound,
   Bell,
   CalendarDays,
@@ -36,19 +42,24 @@ const mainNav = [
   { label: 'Calendar', icon: CalendarDays, to: '/calendar' },
   { label: 'Members', icon: UsersRound, to: '/members' },
   { label: 'Notifications', icon: Bell, to: '/notifications' },
+  { label: 'Privacy & account', icon: ShieldCheck, to: '/settings/privacy' },
   { label: 'Settings / Mail', icon: Settings, to: '/settings/mail' },
+  { label: 'Help', icon: CircleHelp, to: '/help' },
   { label: 'Search', icon: Search, to: '/search' },
 ];
 interface Navigation {
+  compact?: boolean;
   projects: WorkspaceProject[];
   manageMail: boolean;
   create: boolean;
   onNavigate?: () => void;
 }
 function ProjectLink({
+  compact,
   project,
   onNavigate,
 }: {
+  compact: boolean;
   project: WorkspaceProject;
   onNavigate?: () => void;
 }) {
@@ -58,14 +69,23 @@ function ProjectLink({
     <li>
       <NavLink
         to={base + 'board'}
+        aria-label={project.name}
         onClick={onNavigate}
         className={cn(
           'flex min-h-11 items-center gap-3 rounded-xl px-3 font-semibold',
           active ? 'bg-primary-soft text-primary' : 'hover:bg-surface-2',
         )}
       >
-        <FolderKanban size={17} className="shrink-0 text-sky-ink" aria-hidden />
-        <span className="truncate">{project.name}</span>
+        {compact ? (
+          <span className="w-full truncate text-center text-xs font-extrabold text-primary">
+            {project.key.slice(0, 3)}
+          </span>
+        ) : (
+          <>
+            <FolderKanban size={17} className="shrink-0 text-sky-ink" aria-hidden />
+            <span className="truncate">{project.name}</span>
+          </>
+        )}
       </NavLink>
     </li>
   );
@@ -74,23 +94,13 @@ function ProjectLink({
 export function Logo() {
   return (
     <div className="flex items-center gap-2.5">
-      <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden>
-        <rect width="32" height="32" rx="9" fill="var(--wm-primary)" />
-        <path
-          d="M9 23V9l7 6 7-6v14"
-          fill="none"
-          stroke="var(--wm-primary-fg)"
-          strokeWidth="2.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-      <span className="text-[15px] font-extrabold tracking-wide">WAYMARK</span>
+      <img src="/favicon.svg" width="38" height="38" alt="" />
+      <span className="text-[17px] font-extrabold tracking-tight">Waymark</span>
     </div>
   );
 }
 
-function Sidebar({ onNavigate, manageMail, projects, create }: Navigation) {
+function Sidebar({ compact = false, onNavigate, manageMail, projects, create }: Navigation) {
   const unread = projects.reduce((n, p) => n + p.unread, 0);
   const list = useRef<HTMLDivElement>(null);
   const end = useRef<HTMLSpanElement>(null);
@@ -116,7 +126,7 @@ function Sidebar({ onNavigate, manageMail, projects, create }: Navigation) {
           moreBelow && 'sidebar-fade',
         )}
       >
-        <div className="relative flex flex-col gap-6 px-4 pb-20 pt-4 md:pt-6">
+        <div className="relative flex flex-col gap-4 px-3 pb-20 pt-4">
           <ul className="space-y-1">
             {mainNav
               .filter((item) => manageMail || item.icon !== Settings)
@@ -125,6 +135,8 @@ function Sidebar({ onNavigate, manageMail, projects, create }: Navigation) {
                   <NavLink
                     end
                     to={to}
+                    data-nav={to.slice(1) || 'home'}
+                    aria-label={compact ? label : undefined}
                     onClick={onNavigate}
                     className={({ isActive }) =>
                       cn(
@@ -141,12 +153,18 @@ function Sidebar({ onNavigate, manageMail, projects, create }: Navigation) {
                         Icon === ListChecks && 'text-sky-ink',
                         Icon === CalendarDays && 'text-rose-ink',
                         Icon === UsersRound && 'text-primary',
+                        Icon === CircleHelp && 'text-success',
                         Icon === Bell && 'text-amber-ink',
                       )}
                     />
-                    {label}
+                    {!compact && label}
                     {to === '/chats' && unread > 0 && (
-                      <span className="ml-auto rounded-full bg-primary px-2 text-xs text-primary-fg">
+                      <span
+                        className={cn(
+                          'rounded-full bg-primary px-2 text-xs text-primary-fg',
+                          compact ? 'absolute right-0 top-0' : 'ml-auto',
+                        )}
+                      >
                         {unread}
                       </span>
                     )}
@@ -155,35 +173,50 @@ function Sidebar({ onNavigate, manageMail, projects, create }: Navigation) {
               ))}
           </ul>
           <section>
-            <div className="flex min-h-11 items-center justify-between pl-3">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">
-                <NavLink
-                  onClick={onNavigate}
-                  to="/projects"
-                  end
-                  className="inline-flex min-h-11 items-center gap-2 hover:text-primary aria-[current=page]:text-primary"
-                >
-                  Projects <ChevronDown className="-rotate-90" size={14} />
-                </NavLink>
-              </h2>
-              {create && (
-                <Link
-                  onClick={onNavigate}
-                  to="/projects/new"
-                  aria-label="New project"
-                  className="grid size-11 place-items-center rounded-xl hover:bg-surface-2"
-                >
-                  <Plus size={18} />
-                </Link>
-              )}
-            </div>
+            {compact ? (
+              <Link
+                to="/projects"
+                aria-label="Projects"
+                className="grid h-11 w-full place-items-center rounded-xl hover:bg-surface-2"
+              >
+                <FolderKanban size={18} />
+              </Link>
+            ) : (
+              <div className="flex min-h-11 items-center justify-between pl-3">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-muted">
+                  <NavLink
+                    onClick={onNavigate}
+                    to="/projects"
+                    end
+                    className="inline-flex min-h-11 items-center gap-2 hover:text-primary aria-[current=page]:text-primary"
+                  >
+                    Projects <ChevronDown className="-rotate-90" size={14} />
+                  </NavLink>
+                </h2>
+                {create && (
+                  <Link
+                    onClick={onNavigate}
+                    to="/projects/new"
+                    aria-label="New project"
+                    className="grid size-11 place-items-center rounded-xl hover:bg-surface-2"
+                  >
+                    <Plus size={18} />
+                  </Link>
+                )}
+              </div>
+            )}
             {projects.length ? (
               <ul>
                 {projects.map((project) => (
-                  <ProjectLink project={project} key={project.key} onNavigate={onNavigate} />
+                  <ProjectLink
+                    compact={compact}
+                    project={project}
+                    key={project.key}
+                    onNavigate={onNavigate}
+                  />
                 ))}
               </ul>
-            ) : (
+            ) : compact ? null : (
               <p className="px-3 text-sm text-muted">No projects yet</p>
             )}
           </section>
@@ -195,10 +228,15 @@ function Sidebar({ onNavigate, manageMail, projects, create }: Navigation) {
         <Link
           onClick={onNavigate}
           to="/projects/new"
-          className={cn(buttonVariants(), 'absolute inset-x-4 bottom-4')}
+          aria-label="New project"
+          className={cn(
+            buttonVariants(),
+            'absolute bottom-4',
+            compact ? 'inset-x-3 px-0' : 'inset-x-4',
+          )}
         >
           <Plus size={18} aria-hidden />
-          New project
+          {!compact && 'New project'}
         </Link>
       )}
     </nav>
@@ -243,7 +281,26 @@ export function AppShell({
   profile: Profile;
   companies: CompanyChoice[];
 }) {
+  const [compact, setCompact] = useState(() => {
+    try {
+      return localStorage.getItem('waymark-sidebar') === 'compact';
+    } catch {
+      return false;
+    }
+  });
+  function toggleSidebar() {
+    setCompact(!compact);
+    try {
+      localStorage.setItem('waymark-sidebar', compact ? 'expanded' : 'compact');
+    } catch {
+      /* Storage may be disabled. */
+    }
+  }
   const [audioBlocked, setAudioBlocked] = useState(false);
+  const settings = useProfileSettings(
+    profile.userId,
+    companies.find((c) => c.active)?.membershipId ?? '',
+  );
   const manageMail = can(profile.orgRole, 'org.mail.manage');
   const active = companies.some((c) => c.active);
   const unread = useInbox(companies.find((c) => c.active)?.membershipId ?? '').data?.unread ?? 0;
@@ -303,190 +360,252 @@ export function AppShell({
   }, []);
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-bg">
-      <header className="flex h-16 shrink-0 items-center gap-1 border-b border-border bg-surface px-2 md:gap-3 md:px-6">
-        {active && (
-          <Button
-            variant="ghost"
-            className="size-11 p-0 xl:hidden"
-            aria-label="Open menu"
-            aria-haspopup="dialog"
-            onClick={() => menu.current?.showModal()}
-          >
-            <Menu size={20} aria-hidden />
-          </Button>
-        )}
-        <div className={companies.length ? 'hidden shrink-0 sm:block xl:w-[208px]' : 'shrink-0'}>
-          <Logo />
-        </div>
-        {companies.length > 0 && (
-          <div className="min-w-0 flex-1 sm:max-w-60">
-            <CompanySwitcher companies={companies} />
-          </div>
-        )}
-        {active && (
-          <form
-            role="search"
-            className="relative hidden max-w-md min-w-0 flex-1 xl:block"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const q = new FormData(e.currentTarget).get('q');
-              navigate('/search?q=' + encodeURIComponent(String(q).trim()));
-            }}
-          >
-            <label>
-              <span className="sr-only">Search</span>
-              <Search
-                size={16}
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-subtle"
-                aria-hidden
-              />
-              <input
-                type="search"
-                placeholder="Find projects and issues"
-                name="q"
-                maxLength={100}
-                key={search}
-                defaultValue={new URLSearchParams(search).get('q') ?? ''}
-                className="h-10 w-full rounded-xl bg-surface-2 pl-9 pr-3 text-sm placeholder:text-subtle"
-              />
-            </label>
-          </form>
-        )}
-        <div className="ml-auto flex items-center gap-2 md:gap-3">
-          <ThemeToggle />
-          {manageMail && (
-            <Link
-              to="/settings/mail"
-              aria-label="Settings"
-              className="hidden size-11 items-center justify-center rounded-lg hover:bg-surface-2 sm:inline-flex"
-            >
-              <Settings size={19} aria-hidden />
-            </Link>
-          )}
-          <Link
-            to={active ? '/notifications' : '/settings/notifications'}
-            aria-label={'Notifications, ' + unread + ' unread'}
-            className="relative inline-flex size-11 items-center justify-center rounded-lg hover:bg-surface-2"
-          >
-            <Bell size={19} aria-hidden />
-            {unread > 0 && (
-              <span className="absolute right-0 top-0 min-w-5 rounded-full bg-primary px-1 text-center text-xs font-bold leading-5 text-primary-fg">
-                {unread > 99 ? '99+' : unread}
-              </span>
-            )}
-          </Link>
-          <div className="hidden max-w-44 border-l border-border pl-4 xl:block">
-            <UserIdentity profile={profile} />
-          </div>
-          <button
-            type="button"
-            className="min-h-11 shrink-0 rounded-xl px-2 text-sm font-semibold hover:bg-surface-2"
-            onClick={async () => {
-              try {
-                await api('/api/auth/sign-out', { method: 'POST', body: '{}' });
-                try {
-                  for (const key of Object.keys(sessionStorage)) {
-                    if (key.startsWith('waymark-chat:')) sessionStorage.removeItem(key);
-                  }
-                } catch {
-                  // Storage may be disabled in this browser.
-                }
-                location.replace('/sign-in');
-              } catch {
-                setSignOutFailed(true);
-              }
-            }}
-          >
-            Sign out
-          </button>
-          {active && (
-            <Link
-              to="/calendar"
-              className="hidden h-11 items-center rounded-xl bg-ink px-4 font-semibold text-ink-fg xl:inline-flex"
-            >
-              Calendar
-            </Link>
-          )}
-        </div>
-      </header>
-      {audioBlocked && (
-        <div
-          role="status"
-          className="fixed inset-x-3 top-16 z-[60] mx-auto flex w-fit max-w-full items-center gap-2 rounded-xl border border-border bg-surface px-3 py-1 text-sm shadow-lg"
-        >
-          <span>Notification sound is paused.</span>
-          <button
-            className="min-h-11 font-semibold text-primary"
-            onClick={async () => setAudioBlocked(!(await previewSound()))}
-          >
-            Enable sound
-          </button>
-          <button
-            className="grid size-11 place-items-center"
-            aria-label="Dismiss sound reminder"
-            onClick={() => setAudioBlocked(false)}
-          >
-            <X size={16} />
-          </button>
-        </div>
-      )}
-      {signOutFailed && (
-        <p role="alert" className="bg-surface p-2">
-          Could not sign out. Please try again later.
-        </p>
-      )}
-
-      <div className="flex min-h-0 flex-1">
-        {active && (
-          <aside className="hidden w-[256px] shrink-0 border-r border-border bg-surface xl:block">
-            <Sidebar {...navigation} />
-          </aside>
-        )}
-
-        {active && (
-          <dialog
-            ref={menu}
-            aria-label="Menu"
-            className="workspace-menu m-0 h-dvh max-h-none w-full max-w-none bg-transparent text-fg backdrop:bg-ink/30"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) menu.current?.close();
-            }}
-          >
-            <aside className="flex h-full w-[min(310px,90vw)] flex-col bg-surface shadow-card">
-              <div className="flex items-center justify-between border-b border-border p-4">
-                <UserIdentity profile={profile} />
-                <Button
-                  variant="ghost"
-                  className="size-11 p-0"
-                  aria-label="Close menu"
-                  onClick={() => menu.current?.close()}
-                >
-                  <X size={18} />
-                </Button>
-              </div>
-              <Sidebar {...navigation} onNavigate={() => menu.current?.close()} />
-            </aside>
-          </dialog>
-        )}
-        <main
-          key={pathname}
-          id="main"
+    <div className="workspace-frame flex h-dvh overflow-hidden bg-bg">
+      {active && (
+        <aside
           className={cn(
-            'relative min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-none [overflow-wrap:anywhere]',
-            !pathname.startsWith('/issues/') && !pathname.endsWith('/chat') && 'p-4 md:p-6',
+            'desktop-nav hidden shrink-0 flex-col border-r border-border bg-surface xl:flex',
+            compact ? 'w-[72px]' : 'w-[232px]',
           )}
+          data-compact={compact}
         >
-          {children}
-          {rail && (
-            <div className="mt-8 rounded-card bg-surface p-4 shadow-card xl:hidden">{rail}</div>
+          <div
+            className={cn(
+              'flex shrink-0 items-center border-b border-border',
+              compact ? 'h-16 justify-center' : 'h-16 justify-between px-4',
+            )}
+          >
+            {!compact && (
+              <Link to="/" aria-label="Waymark home">
+                <Logo />
+              </Link>
+            )}
+            <button
+              type="button"
+              aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'}
+              title={compact ? undefined : 'Collapse sidebar'}
+              aria-expanded={!compact}
+              onClick={toggleSidebar}
+              className="sidebar-toggle relative grid size-11 shrink-0 place-items-center rounded-xl text-muted hover:bg-surface-2 hover:text-primary"
+            >
+              {compact ? (
+                <>
+                  <img src="/favicon.svg" width="38" height="38" alt="" />
+                  <PanelLeftOpen size={22} className="absolute text-primary" />
+                </>
+              ) : (
+                <PanelLeftClose size={19} />
+              )}
+            </button>
+          </div>
+          <Sidebar {...navigation} compact={compact} />
+          {compact && <SidebarHint key={pathname} />}
+        </aside>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-16 shrink-0 items-center gap-1 border-b border-border bg-surface px-2 md:gap-3 md:px-6">
+          {active && (
+            <Button
+              variant="ghost"
+              className="size-11 p-0 xl:hidden"
+              aria-label="Open menu"
+              aria-haspopup="dialog"
+              onClick={() => menu.current?.showModal()}
+            >
+              <Menu size={20} aria-hidden />
+            </Button>
           )}
-        </main>
-        {rail && (
-          <aside className="hidden w-[320px] shrink-0 overflow-y-auto overscroll-y-none border-l border-border bg-surface p-5 xl:block">
-            {rail}
-          </aside>
+          {companies.length > 0 && (
+            <div className="min-w-0 flex-1 sm:max-w-60">
+              <CompanySwitcher companies={companies} />
+            </div>
+          )}
+          {active && (
+            <form
+              role="search"
+              className="relative hidden max-w-md min-w-0 flex-1 xl:block"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const q = new FormData(e.currentTarget).get('q');
+                navigate('/search?q=' + encodeURIComponent(String(q).trim()));
+              }}
+            >
+              <label>
+                <span className="sr-only">Search</span>
+                <Search
+                  size={16}
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-subtle"
+                  aria-hidden
+                />
+                <input
+                  type="search"
+                  placeholder="Find projects and issues"
+                  name="q"
+                  maxLength={100}
+                  key={search}
+                  defaultValue={new URLSearchParams(search).get('q') ?? ''}
+                  className="h-10 w-full rounded-xl bg-surface-2 pl-9 pr-3 text-sm placeholder:text-subtle"
+                />
+              </label>
+            </form>
+          )}
+          <div className="ml-auto flex items-center gap-2 md:gap-3">
+            <ThemeToggle save={settings.save.mutate} disabled={settings.save.isPending} />
+            {!active && (
+              <Link aria-label="Help" to="/help" className="grid size-11 place-items-center">
+                <CircleHelp size={18} />
+              </Link>
+            )}
+            {!active && (
+              <Link
+                aria-label="Privacy & account"
+                className="grid size-11 place-items-center"
+                to="/settings/privacy"
+              >
+                <ShieldCheck size={18} />
+              </Link>
+            )}
+            {manageMail && (
+              <Link
+                to="/settings/mail"
+                aria-label="Settings"
+                className="hidden size-11 items-center justify-center rounded-lg hover:bg-surface-2 sm:inline-flex"
+              >
+                <Settings size={19} aria-hidden />
+              </Link>
+            )}
+            <Link
+              to={active ? '/notifications' : '/settings/notifications'}
+              aria-label={'Notifications, ' + unread + ' unread'}
+              className="relative inline-flex size-11 items-center justify-center rounded-lg hover:bg-surface-2"
+            >
+              <Bell size={19} aria-hidden />
+              {unread > 0 && (
+                <span className="absolute right-0 top-0 min-w-5 rounded-full bg-primary px-1 text-center text-xs font-bold leading-5 text-primary-fg">
+                  {unread > 99 ? '99+' : unread}
+                </span>
+              )}
+            </Link>
+            <div className="hidden max-w-44 border-l border-border pl-4 xl:block">
+              <UserIdentity profile={profile} />
+            </div>
+            <button
+              type="button"
+              className="min-h-11 shrink-0 rounded-xl px-2 text-sm font-semibold hover:bg-surface-2"
+              onClick={async () => {
+                try {
+                  await api('/api/auth/sign-out', { method: 'POST', body: '{}' });
+                  try {
+                    for (const key of Object.keys(sessionStorage)) {
+                      if (key.startsWith('waymark-chat:')) sessionStorage.removeItem(key);
+                    }
+                  } catch {
+                    // Storage may be disabled in this browser.
+                  }
+                  location.replace('/sign-in');
+                } catch {
+                  setSignOutFailed(true);
+                }
+              }}
+            >
+              Sign out
+            </button>
+            {active && (
+              <Link
+                to="/calendar"
+                className="hidden h-11 items-center rounded-xl bg-ink px-4 font-semibold text-ink-fg xl:inline-flex"
+              >
+                Calendar
+              </Link>
+            )}
+          </div>
+        </header>
+        {audioBlocked && (
+          <div
+            role="status"
+            className="fixed inset-x-3 top-16 z-[60] mx-auto flex w-fit max-w-full items-center gap-2 rounded-xl border border-border bg-surface px-3 py-1 text-sm shadow-lg"
+          >
+            <span>Notification sound is paused.</span>
+            <button
+              className="min-h-11 font-semibold text-primary"
+              onClick={async () => setAudioBlocked(!(await previewSound()))}
+            >
+              Enable sound
+            </button>
+            <button
+              className="grid size-11 place-items-center"
+              aria-label="Dismiss sound reminder"
+              onClick={() => setAudioBlocked(false)}
+            >
+              <X size={16} />
+            </button>
+          </div>
         )}
+        {settings.save.isError && (
+          <p role="alert" className="bg-surface p-2">
+            Could not save your theme. Try again.
+          </p>
+        )}
+        {signOutFailed && (
+          <p role="alert" className="bg-surface p-2">
+            Could not sign out. Please try again later.
+          </p>
+        )}
+
+        <div className="flex min-h-0 flex-1">
+          {active && (
+            <dialog
+              ref={menu}
+              aria-label="Menu"
+              className="workspace-menu m-0 h-dvh max-h-none w-full max-w-none bg-transparent text-fg backdrop:bg-ink/30"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) menu.current?.close();
+              }}
+            >
+              <aside className="flex h-full w-[min(310px,90vw)] flex-col bg-surface shadow-card">
+                <div className="flex items-center justify-between border-b border-border p-4">
+                  <Link to="/" onClick={() => menu.current?.close()}>
+                    <Logo />
+                  </Link>
+                  <Button
+                    variant="ghost"
+                    className="size-11 p-0"
+                    aria-label="Close menu"
+                    onClick={() => menu.current?.close()}
+                  >
+                    <X size={18} />
+                  </Button>
+                </div>
+                <div className="px-5 pt-3">
+                  <UserIdentity profile={profile} />
+                </div>
+                <Sidebar {...navigation} onNavigate={() => menu.current?.close()} />
+              </aside>
+            </dialog>
+          )}
+          <main
+            key={pathname}
+            id="main"
+            data-view={pathname.split('/').pop() || 'home'}
+            className={cn(
+              'relative min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-none [overflow-wrap:anywhere]',
+              pathname !== '/calendar' &&
+                !pathname.startsWith('/issues/') &&
+                !pathname.endsWith('/chat') &&
+                'p-4 md:p-6',
+            )}
+          >
+            {children}
+            {rail && (
+              <div className="mt-8 rounded-card bg-surface p-4 shadow-card xl:hidden">{rail}</div>
+            )}
+          </main>
+          {rail && (
+            <aside className="hidden w-[320px] shrink-0 overflow-y-auto overscroll-y-none border-l border-border bg-surface p-5 xl:block">
+              {rail}
+            </aside>
+          )}
+        </div>
       </div>
     </div>
   );

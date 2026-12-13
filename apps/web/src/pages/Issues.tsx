@@ -1,3 +1,4 @@
+import { useCompletion } from '../components/Completion';
 import { watchChanges } from '../lib/live';
 import { statusColors } from '../lib/statusColors';
 import { CommentBubble, CommentComposer } from '../components/IssueComments';
@@ -118,7 +119,7 @@ export function IssueView({ membershipId, project }: Props) {
       className={
         creating
           ? 'm-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto overscroll-none rounded-[20px] border border-border bg-surface text-fg shadow-card backdrop:bg-black/50 motion-safe:animate-[arrive_180ms_ease-out]'
-          : 'm-0 ml-auto h-dvh max-h-none w-full max-w-5xl overflow-y-auto overscroll-none bg-surface text-fg shadow-card backdrop:bg-black/50 backdrop:backdrop-blur-sm md:my-auto md:mr-4 md:h-[calc(100dvh-2rem)] md:w-[calc(100%-2rem)] md:rounded-[22px]'
+          : 'm-auto h-dvh max-h-none w-full max-w-6xl overflow-y-auto overscroll-none bg-surface text-fg shadow-card backdrop:bg-black/50 backdrop:backdrop-blur-sm md:my-auto md:h-[calc(100dvh-2rem)] md:w-[calc(100%-2rem)] md:rounded-[22px]'
       }
     >
       <div className="min-h-full [overflow-wrap:anywhere]">
@@ -179,6 +180,7 @@ function IssueContent({
     refetchOnWindowFocus: false,
     staleTime: 0,
   });
+  const { celebrate, badge } = useCompletion();
   const viewers = useIssueViewers(query.data?.issue?.id, membershipId);
   const [editing, setEditing] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -212,6 +214,12 @@ function IssueContent({
         cache.invalidateQueries({ queryKey: ['session'] }),
         cache.invalidateQueries({ queryKey: ['issue'] }),
       ]);
+      if (
+        parsed.data.action === 'status' &&
+        query.data?.issue?.status.category !== 'done' &&
+        cache.getQueryData<IssuePageData>(['issue', base])?.issue?.status.category === 'done'
+      )
+        celebrate(result.key);
       if (parsed.data.action === 'link') setLinking(false);
       if (parsed.data.action === 'comment') {
         setComment('');
@@ -300,12 +308,13 @@ function IssueContent({
         panel
           ? editing
             ? 'flex min-h-[calc(100dvh-61px)] flex-col md:min-h-[calc(100dvh-93px)]'
-            : 'mx-auto max-w-6xl space-y-4'
+            : 'space-y-4'
           : editing
             ? 'flex min-h-full flex-col bg-surface'
             : 'min-h-full bg-surface md:flex md:h-full md:flex-col'
       }
     >
+      {badge}
       {!panel && (
         <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-border px-5 text-sm text-muted sm:px-7">
           <Link
@@ -342,7 +351,7 @@ function IssueContent({
         )
       ) : (
         <div
-          className={`grid md:grid-cols-[minmax(0,1.5fr)_minmax(314px,1fr)] ${panel ? 'md:min-h-[calc(100dvh-93px)]' : 'md:min-h-0 md:flex-1 md:grid-rows-[minmax(0,1fr)]'}`}
+          className={`issue-workspace grid md:grid-cols-[minmax(0,1.5fr)_minmax(314px,1fr)] ${panel ? 'md:min-h-[calc(100dvh-93px)]' : 'md:min-h-0 md:flex-1 md:grid-rows-[minmax(0,1fr)]'}`}
         >
           <div
             className={`min-w-0 px-5 sm:px-7 ${panel ? '' : 'md:overflow-y-auto md:overscroll-contain'}`}

@@ -37,7 +37,7 @@ export function Notifications({ membership }: { membership: string }) {
   const unread = inbox.data?.unread ?? 0;
   const items = inbox.data?.items.filter((item) => !onlyUnread || !item.readAt);
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
+    <div className="page-content space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Notifications</h1>
         <Link

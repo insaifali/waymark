@@ -23,7 +23,7 @@ export function IssueFilters({
       {(['all', 'incomplete', 'completed'] as const).map((status) => (
         <Button
           key={status}
-          className="px-3 text-sm"
+          className="rounded-full px-3 text-sm"
           variant={value.status === status ? 'secondary' : 'ghost'}
           aria-pressed={value.status === status}
           onClick={() => onChange({ ...value, status })}
@@ -33,13 +33,24 @@ export function IssueFilters({
           ) : status === 'incomplete' ? (
             <Circle size={16} className="text-amber-ink" />
           ) : null}
-          {status === 'all' ? 'All' : status === 'completed' ? 'Completed' : 'Incomplete'} (
-          {counts[status]})
+          {status === 'all' ? 'All' : status === 'completed' ? 'Completed' : 'Incomplete'}{' '}
+          <span
+            className={
+              'min-w-5 rounded-full px-1.5 text-xs font-bold leading-5 ' +
+              (status === 'completed'
+                ? 'bg-green/15 text-success'
+                : status === 'incomplete'
+                  ? 'bg-orange/20 text-amber-ink'
+                  : 'bg-surface text-primary')
+            }
+          >
+            {counts[status]}
+          </span>
         </Button>
       ))}
       {!section && (
         <Button
-          className="px-3 text-sm"
+          className="rounded-full px-3 text-sm"
           variant={value.subtasks ? 'secondary' : 'ghost'}
           aria-pressed={value.subtasks}
           onClick={() => onChange({ ...value, subtasks: !value.subtasks })}

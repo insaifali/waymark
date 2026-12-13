@@ -23,7 +23,7 @@ import {
   type ProjectDirectoryEntry as Project,
 } from '@waymark/shared';
 import { api } from '../lib/api';
-import { Avatar } from '../components/Avatar';
+import { Avatar, AvatarStack } from '../components/Avatar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Select } from '../components/Select';
 import { Button, buttonVariants } from '../components/ui/button';
@@ -107,7 +107,7 @@ export function Projects({ membershipId, manage, create, mode }: Props) {
     );
   const rows = projects.filter((item) => item.archived === archived);
   return (
-    <section className="mx-auto max-w-4xl space-y-6">
+    <section className="page-content space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className={heading}>{archived ? 'Archived projects' : 'Projects'}</h1>
         {archived ? (
@@ -156,11 +156,11 @@ export function Projects({ membershipId, manage, create, mode }: Props) {
           <h2 className="mb-3 font-bold text-muted">
             {archived ? 'Archived' : 'Active'} ({rows.length})
           </h2>
-          <ul className="space-y-3">
+          <ul className="project-directory project-cards">
             {rows.map((project) => (
               <li key={project.id}>
                 <Link
-                  className="flex items-center gap-4 rounded-card bg-surface p-4 shadow-card hover:bg-surface-2"
+                  className="flex h-full flex-wrap items-center gap-3 rounded-card bg-surface p-5 shadow-card hover:bg-surface-2"
                   to={'/projects/' + project.key + '/settings'}
                 >
                   <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">
@@ -173,7 +173,13 @@ export function Projects({ membershipId, manage, create, mode }: Props) {
                       {project.members.length === 1 ? 'member' : 'members'}
                     </p>
                   </div>
-                  <Settings2 size={18} className="text-muted" />
+                  <div className="flex w-full flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+                    <AvatarStack names={project.members.map((m) => m.name)} max={4} size={29} />
+                    <span className="inline-flex items-center gap-2 text-xs font-bold text-primary">
+                      <Settings2 size={16} />
+                      {manage ? 'Project settings' : 'Project details'}
+                    </span>
+                  </div>
                 </Link>
               </li>
             ))}
@@ -273,7 +279,7 @@ function ProjectForm({
     });
   }
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="page-content space-y-4">
       {!project && (
         <>
           <Link to="/projects" className={back}>
@@ -450,7 +456,7 @@ function ProjectSettings({
     );
   }
   return (
-    <section className="mx-auto max-w-3xl space-y-5">
+    <section className="project-settings space-y-5">
       <Link className={back} to="/projects">
         <ArrowLeft size={16} />
         All projects
@@ -476,108 +482,110 @@ function ProjectSettings({
           )}
         </div>
       </div>
-      {manage && !p.archived ? (
-        <ProjectForm project={p} membershipId={membershipId} />
-      ) : (
-        p.description && <p className="whitespace-pre-wrap">{p.description}</p>
-      )}
-      <Card className={section + ' scroll-mt-4'} id="team">
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <UsersRound size={21} className="text-primary" />
-          Project members ({p.members.length})
-        </CardTitle>
-        {manage && !p.archived && (
-          <>
-            <CardDescription>
-              Adding a company member also gives them access to the project chat.
-            </CardDescription>
-            {members.isError ? (
-              <p role="alert">Unable to load company members. Refresh to try again.</p>
-            ) : members.isPending ? (
-              <p role="status">Loading company members…</p>
-            ) : choices.length ? (
-              <form
-                className="flex flex-wrap gap-3"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  changeMember('POST', String(new FormData(e.currentTarget).get('memberId')));
-                }}
-              >
-                <Select
-                  name="memberId"
-                  required
-                  defaultValue=""
-                  aria-label="Company member"
-                  wrapperClassName="min-w-0 flex-[1_1_210px]"
-                  className="h-11 rounded-xl border border-border bg-surface-2 px-3 font-semibold"
+      <div className="grid items-start gap-5 min-[1100px]:grid-cols-2">
+        {manage && !p.archived ? (
+          <ProjectForm project={p} membershipId={membershipId} />
+        ) : (
+          p.description && <p className="whitespace-pre-wrap">{p.description}</p>
+        )}
+        <Card className={section + ' scroll-mt-4'} id="team">
+          <CardTitle className="flex items-center gap-2 text-lg">
+            <UsersRound size={21} className="text-primary" />
+            Project members ({p.members.length})
+          </CardTitle>
+          {manage && !p.archived && (
+            <>
+              <CardDescription>
+                Adding a company member also gives them access to the project chat.
+              </CardDescription>
+              {members.isError ? (
+                <p role="alert">Unable to load company members. Refresh to try again.</p>
+              ) : members.isPending ? (
+                <p role="status">Loading company members…</p>
+              ) : choices.length ? (
+                <form
+                  className="flex flex-wrap gap-3"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    changeMember('POST', String(new FormData(e.currentTarget).get('memberId')));
+                  }}
                 >
-                  <option value="" disabled>
-                    Choose a teammate
-                  </option>
-                  {choices.map((m) => (
-                    <option value={m.id} key={m.id}>
-                      {m.name}
-                      {m.self ? ' (You)' : ''}
+                  <Select
+                    name="memberId"
+                    required
+                    defaultValue=""
+                    aria-label="Company member"
+                    wrapperClassName="min-w-0 flex-[1_1_210px]"
+                    className="h-11 rounded-xl border border-border bg-surface-2 px-3 font-semibold"
+                  >
+                    <option value="" disabled>
+                      Choose a teammate
                     </option>
-                  ))}
-                </Select>
-                <Button type="submit" disabled={busy}>
-                  <Plus size={17} />
-                  Add member
-                </Button>
-              </form>
-            ) : (
-              <p className="text-muted">Everyone in the company is on this project.</p>
-            )}
-            <Link
-              to="/members#invite"
-              className="self-start font-semibold text-primary hover:underline"
-            >
-              Invite someone to the company
-            </Link>
-          </>
-        )}
-        {(error || notice) && (
-          <p role="status" className={error ? 'text-danger' : 'text-success'}>
-            {error || notice}
-          </p>
-        )}
-        <ul className="divide-y divide-border">
-          {p.members.map((m) => (
-            <li key={m.memberId} className="flex items-center gap-3 py-3">
-              <Avatar name={m.name} size={36} />
-              <div className="min-w-0 flex-1">
-                <p className="font-bold">
-                  {m.name}
-                  {m.memberId === membershipId ? ' (You)' : ''}
-                </p>
-                <p className="text-sm capitalize text-muted">{m.role}</p>
-              </div>
-              {manage && !p.archived && (
-                <Button
-                  variant="ghost"
-                  className="px-2 text-danger"
-                  aria-label={'Remove ' + m.name}
-                  disabled={busy}
-                  onClick={() =>
-                    setPending({
-                      title: 'Remove project member?',
-                      action: 'Remove member',
-                      message:
-                        m.name +
-                        ' will leave the project team and its chat. Their company role and membership will stay the same.',
-                      proceed: () => changeMember('DELETE', m.memberId),
-                    })
-                  }
-                >
-                  <UserMinus size={17} />
-                  Remove
-                </Button>
+                    {choices.map((m) => (
+                      <option value={m.id} key={m.id}>
+                        {m.name}
+                        {m.self ? ' (You)' : ''}
+                      </option>
+                    ))}
+                  </Select>
+                  <Button type="submit" disabled={busy}>
+                    <Plus size={17} />
+                    Add member
+                  </Button>
+                </form>
+              ) : (
+                <p className="text-muted">Everyone in the company is on this project.</p>
               )}
-            </li>
-          ))}
-        </ul>
-      </Card>
+              <Link
+                to="/members#invite"
+                className="self-start font-semibold text-primary hover:underline"
+              >
+                Invite someone to the company
+              </Link>
+            </>
+          )}
+          {(error || notice) && (
+            <p role="status" className={error ? 'text-danger' : 'text-success'}>
+              {error || notice}
+            </p>
+          )}
+          <ul className="divide-y divide-border">
+            {p.members.map((m) => (
+              <li key={m.memberId} className="flex items-center gap-3 py-3">
+                <Avatar name={m.name} size={36} />
+                <div className="min-w-0 flex-1">
+                  <p className="font-bold">
+                    {m.name}
+                    {m.memberId === membershipId ? ' (You)' : ''}
+                  </p>
+                  <p className="text-sm capitalize text-muted">{m.role}</p>
+                </div>
+                {manage && !p.archived && (
+                  <Button
+                    variant="ghost"
+                    className="px-2 text-danger"
+                    aria-label={'Remove ' + m.name}
+                    disabled={busy}
+                    onClick={() =>
+                      setPending({
+                        title: 'Remove project member?',
+                        action: 'Remove member',
+                        message:
+                          m.name +
+                          ' will leave the project team and its chat. Their company role and membership will stay the same.',
+                        proceed: () => changeMember('DELETE', m.memberId),
+                      })
+                    }
+                  >
+                    <UserMinus size={17} />
+                    Remove
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </div>
       {manage && (
         <Card className={section}>
           <CardTitle>{p.archived ? 'Restore project' : 'Archive project'}</CardTitle>

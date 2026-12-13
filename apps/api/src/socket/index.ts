@@ -77,6 +77,7 @@ export function attachSocket(server: HttpServer, webOrigin: string, auth: Auth, 
     { cors: { origin: webOrigin, credentials: true }, maxHttpBufferSize: 64 * 1024 },
   );
   type Peer = typeof io.sockets.sockets extends Map<string, infer T> ? T : never;
+  const counts = new Map<string, number>();
   io.use(async (socket, next) => {
     try {
       if (socket.handshake.headers.origin === webOrigin) {
@@ -93,6 +94,14 @@ export function attachSocket(server: HttpServer, webOrigin: string, auth: Auth, 
             if (!project) return next(new Error('Issue unavailable.'));
             subscriptions.set(room, project);
           }
+          const count = counts.get(identity.userId) ?? 0;
+          if (count >= 16) return next(new Error('Too many open connections.'));
+          counts.set(identity.userId, count + 1);
+          socket.once('disconnect', () => {
+            const remaining = (counts.get(identity.userId) ?? 1) - 1;
+            if (remaining) counts.set(identity.userId, remaining);
+            else counts.delete(identity.userId);
+          });
           socket.data = { ...identity, view, subscriptions };
           return next();
         }

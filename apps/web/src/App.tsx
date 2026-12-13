@@ -1,3 +1,7 @@
+import { lazy, Suspense } from 'react';
+import { CalendarPage } from './pages/Calendar';
+import { Privacy } from './pages/Privacy';
+import { Policies } from './pages/Policies';
 import { Notifications } from './pages/Notifications';
 import { Workflow } from './pages/Workflow';
 import { IssueView } from './pages/Issues';
@@ -15,6 +19,7 @@ import { CreateCompany, Members } from './pages/Companies';
 import type { CompanyChoice, InvitationSummary, WorkspaceProject } from '@waymark/shared';
 import { API_URL, api } from './lib/api';
 
+const Help = lazy(() => import('./pages/Help'));
 function Workspace() {
   const { pathname } = useLocation();
   const full = ['/', '/calendar', '/my-work', '/search'].includes(pathname);
@@ -83,12 +88,31 @@ function Workspace() {
     >
       {active && admin && home && <CompanyMail company={active} page="banner" />}
       <Routes>
+        <Route
+          path="/help"
+          element={
+            <Suspense fallback={<p role="status">Loading Help…</p>}>
+              <Help projects={projects} active={!!active} admin={admin} create={create} />
+            </Suspense>
+          }
+        />
         {active && (
           <Route
             path="/notifications"
             element={<Notifications membership={active.membershipId} />}
           />
         )}
+        <Route
+          path="/settings/privacy"
+          element={
+            <Privacy
+              userId={profile.userId}
+              membership={projectProps.membershipId}
+              admin={admin}
+              owner={profile.orgRole === 'owner'}
+            />
+          }
+        />
         <Route path="/settings/notifications" element={<Preferences userId={profile.userId} />} />
         <Route path="/create-company" element={<CreateCompany first={!companies.length} />} />
         <Route
@@ -127,17 +151,7 @@ function Workspace() {
             />
             <Route path="/my-work" element={<MyWork projects={projects} />} />
             <Route path="/chats" element={<Chats projects={projects} />} />
-            <Route
-              path="/calendar"
-              element={
-                <div className="mx-auto max-w-3xl">
-                  <h1 className="mb-5 text-2xl font-bold">Calendar</h1>
-                  <div className="rounded-card bg-surface p-4 shadow-card">
-                    <WeekRail projects={projects} />
-                  </div>
-                </div>
-              }
-            />
+            <Route path="/calendar" element={<CalendarPage projects={projects} />} />
             <Route
               path="/issues/:issueKey"
               element={<IssueView membershipId={projectProps.membershipId} />}
@@ -189,6 +203,8 @@ function Pages() {
   if (isAccountPath(pathname)) return <AccountPage key={pathname} path={pathname} />;
   return (
     <Routes>
+      <Route path="/privacy" element={<Policies termsPage={false} />} />
+      <Route path="/terms" element={<Policies termsPage />} />
       <Route path="/invite" element={<JoinCompany />} />
       <Route path="/unsubscribe" element={<Unsubscribe />} />
       <Route path="*" element={<Workspace />} />

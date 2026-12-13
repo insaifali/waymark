@@ -1,3 +1,4 @@
+import { cleanupCompany } from './privacy';
 import { getPrisma } from '@waymark/db';
 import { dailyForCompany } from './daily';
 import { loadEnv } from '../../api/src/env';
@@ -56,6 +57,20 @@ async function main() {
     }
   });
   await boss.schedule(JOBS.dailyDigest, '0 8 * * *', {}, { tz: 'Asia/Colombo', retryLimit: 0 });
+  await boss.work(JOBS.chatRetention, async () => {
+    const companies = await getPrisma().organization.findMany({
+      where: { OR: [{ deletionRequestedAt: { not: null } }, { chatRetentionDays: { not: null } }] },
+      select: { id: true },
+    });
+    const now = new Date();
+    for (const { id } of companies)
+      try {
+        await cleanupCompany(id, now);
+      } catch {
+        logger.error('Company cleanup failed');
+      }
+  });
+  await boss.schedule(JOBS.chatRetention, '0 2 * * *', {}, { tz: 'Asia/Colombo' });
   const sendAccountMail = platformMailer(process.env);
   await boss.work<EncryptedSecret>(JOBS.platformMail, async (jobs) => {
     for (const job of jobs) await sendAccountMail(job.data);

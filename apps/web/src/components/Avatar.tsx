@@ -37,7 +37,7 @@ export function Avatar({
     <span
       title={name}
       className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-full font-extrabold ring-2 ring-surface',
+        'member-avatar inline-flex shrink-0 items-center justify-center rounded-full font-extrabold ring-2 ring-surface',
         toneFor(name),
         className,
       )}

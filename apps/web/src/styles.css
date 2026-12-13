@@ -10,17 +10,17 @@
  */
 :root {
   --wm-canvas: #dcdffd; /* page behind the app frame */
-  --wm-bg: #f4f6fc; /* app background */
+  --wm-bg: #f6f7fc; /* app background */
   --wm-surface: #ffffff; /* cards, sidebar, modals */
-  --wm-surface-2: #eff2fb; /* inputs, hover, column backgrounds */
-  --wm-border: #dfe4f2;
-  --wm-fg: #192343; /* main text */
+  --wm-surface-2: #edf0fa; /* inputs, hover, column backgrounds */
+  --wm-border: #dfe4f0;
+  --wm-fg: #192339; /* main text */
   --wm-muted: #566381; /* secondary text */
   --wm-subtle: #69738c; /* hints, placeholders — never for body text */
-  --wm-primary: #5141da; /* buttons, active tab, links */
+  --wm-primary: #6140dc; /* buttons, active tab, links */
   --wm-primary-fg: #ffffff;
-  --wm-primary-soft: #ebe8ff;
-  --wm-ink: #192343; /* dark pill: active nav item, "Calendar" button */
+  --wm-primary-soft: #efeaff;
+  --wm-ink: #192339; /* dark pill: active nav item, "Calendar" button */
   --wm-ink-fg: #ffffff;
   --wm-accent-pink: #f03078;
   --wm-accent-green: #05b591;
@@ -30,7 +30,7 @@
   --wm-success: #08775e;
   --wm-danger: #d92d4a;
   --wm-warning: #b7791f;
-  --wm-shadow: 0 1px 2px rgb(30 31 37 / 0.04), 0 4px 16px rgb(30 31 37 / 0.06);
+  --wm-shadow: 0 2px 4px rgb(30 45 102 / 0.035), 0 7px 20px rgb(44 57 116 / 0.055);
   --wm-focus: 0 0 0 3px rgb(77 93 250 / 0.35);
   --wm-sprint: #5035c4;
   --wm-sprint-fg: #fff;
@@ -45,18 +45,18 @@
 
 [data-theme='dark'] {
   --wm-canvas: #080c21;
-  --wm-bg: #0c1326;
-  --wm-surface: #171f38;
-  --wm-surface-2: #222e4d;
-  --wm-border: #304061;
+  --wm-bg: #0c1121;
+  --wm-surface: #181f34;
+  --wm-surface-2: #232d49;
+  --wm-border: #313c59;
   --wm-fg: #f0f3ff;
   --wm-muted: #b0bfdd;
   --wm-subtle: #93a3c4;
-  --wm-primary: #b5acff;
+  --wm-primary: #c3adff;
   --wm-primary-fg: #11132e;
-  --wm-primary-soft: #35335f;
+  --wm-primary-soft: #382f60;
   --wm-ink: #f0f3ff;
-  --wm-ink-fg: #0c1326;
+  --wm-ink-fg: #0c1121;
   --wm-accent-pink: #f06292;
   --wm-accent-green: #42ddb7;
   --wm-accent-blue: #72b4ff;
@@ -241,20 +241,6 @@ body {
       translate 180ms;
   }
 
-  .workspace-page article,
-  .workspace-page a {
-    transition:
-      translate 180ms,
-      background-color 180ms;
-  }
-
-  @media (hover: hover) {
-    .workspace-page article:hover,
-    .workspace-page a:hover {
-      translate: 0 -3px;
-    }
-  }
-
   button:active {
     translate: 0 1px;
   }
@@ -339,10 +325,6 @@ body {
   }
 }
 
-.sidebar-panel {
-  background: linear-gradient(to top, var(--wm-primary-soft), transparent 8rem);
-}
-
 .sidebar-fade {
   mask-image: linear-gradient(to bottom, black calc(100% - 88px), transparent calc(100% - 40px));
 }
@@ -363,12 +345,6 @@ body {
     0 0 0 1px color-mix(in srgb, var(--wm-border) 68%, transparent),
     var(--wm-shadow);
 }
-.sidebar-panel a[aria-current='page'] > svg {
-  color: var(--wm-trail);
-}
-[data-theme='dark'] .sidebar-panel a[aria-current='page'] > svg {
-  color: var(--wm-sprint);
-}
 .sprint-card {
   overflow: hidden;
 }
@@ -377,4 +353,653 @@ body {
   width: calc(100% + 2.5rem);
   margin: -1.25rem -1.25rem 0;
   height: auto;
+}
+
+/* Shared workspace and navigation */
+:root {
+  --wm-violet: #7040e9;
+  --wm-action: linear-gradient(115deg, var(--wm-primary), #9532cc);
+  --wm-glow: #eadbff;
+}
+[data-theme='dark'] {
+  --wm-action: linear-gradient(115deg, var(--wm-primary), #ffa7cd);
+  --wm-glow: #311e59;
+}
+#root {
+  background:
+    radial-gradient(ellipse at top right, var(--wm-glow), transparent 65%),
+    radial-gradient(
+      ellipse at bottom left,
+      color-mix(in srgb, var(--wm-trail) 20%, transparent),
+      transparent 60%
+    ),
+    var(--wm-canvas);
+}
+.workspace-frame > div > header {
+  box-shadow: 0 3px 16px #11194305;
+}
+.workspace-frame > div > header input[type='search'],
+.workspace-frame > div > header input[placeholder] {
+  border-radius: 999px;
+}
+.sidebar-panel {
+  background: linear-gradient(
+    175deg,
+    transparent 60%,
+    color-mix(in srgb, var(--wm-primary-soft) 70%, transparent)
+  );
+}
+.sidebar-links ul:first-child a > svg {
+  box-sizing: content-box;
+  flex-shrink: 0;
+  padding: 5px;
+  border-radius: 9px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.sidebar-panel a,
+.project-tabs a {
+  transition: background-color 0.18s;
+}
+#main {
+  background:
+    radial-gradient(
+      ellipse 52% 22rem at 5% 0%,
+      color-mix(in srgb, var(--section-color, var(--wm-accent-blue)) 8%, transparent),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 85% 24rem at 92% 0%,
+      color-mix(in srgb, var(--wm-primary-soft) 62%, transparent),
+      transparent
+    ),
+    var(--wm-bg);
+  scrollbar-width: thin;
+  scrollbar-color: var(--wm-border) transparent;
+}
+.page-content {
+  width: 100%;
+  min-width: 0;
+}
+#main:where(
+    [data-view='chats'],
+    [data-view='my-work'],
+    [data-view='search'],
+    [data-view='calendar']
+  )
+  > section
+  > :is(h1, h2):first-child,
+#main .page-content h1 {
+  font-size: clamp(1.375rem, 2vw, 1.7rem);
+  line-height: 1.25;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+#main .page-content h1:not(.flex)::before {
+  content: '';
+  display: inline-block;
+  width: 0.29em;
+  height: 0.85em;
+  margin-right: 0.42em;
+  border-radius: 1rem;
+  vertical-align: -0.02em;
+  background: linear-gradient(var(--wm-primary), var(--wm-accent-purple));
+}
+#main:is([data-view='members'], [data-view='notifications'], [data-view='privacy'])
+  .page-content
+  h1:not(.flex)::before {
+  background: linear-gradient(var(--wm-accent-pink), var(--wm-accent-orange));
+}
+.workspace-frame :is(button, a).bg-primary.text-primary-fg,
+button[type='submit'].bg-primary.text-primary-fg {
+  background-image: var(--wm-action);
+  box-shadow:
+    inset 0 1px 0 #ffffff2b,
+    0 3px 8px color-mix(in srgb, var(--wm-primary) 18%, transparent);
+}
+button:enabled,
+select:enabled {
+  cursor: pointer;
+}
+.workspace-frame :is(input, textarea, select):enabled:where(.border-border):hover {
+  border-color: color-mix(in srgb, var(--wm-primary) 42%, var(--wm-border));
+}
+.workspace-banner,
+.sprint-card {
+  background: linear-gradient(115deg, #3546cb, #7134d6 49%, #cb389e 86%, #ff9154);
+  color: var(--wm-sprint-fg);
+  box-shadow: 0 8px 20px #4a38d21c;
+}
+.workspace-banner > svg {
+  mask-image: linear-gradient(to right, transparent, black 34%);
+}
+.sprint-progress::-webkit-progress-value {
+  background: linear-gradient(90deg, var(--wm-primary), var(--wm-accent-blue));
+}
+.project-tabs {
+  border-bottom: 1px solid var(--wm-border);
+  padding-bottom: 0.5rem;
+}
+.project-tabs a {
+  border-radius: 999px;
+}
+.project-tabs a:not([aria-current]) {
+  color: var(--wm-muted);
+}
+.project-directory {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+}
+.project-directory li {
+  min-width: 0;
+}
+.project-directory li:nth-child(4n + 2) {
+  --tone: var(--wm-accent-green);
+  --label: var(--wm-success);
+}
+.project-directory li:nth-child(4n + 3) {
+  --tone: var(--wm-accent-pink);
+  --label: var(--wm-rose-ink);
+}
+.project-directory li:nth-child(4n + 4) {
+  --tone: var(--wm-accent-orange);
+  --label: var(--wm-amber-ink);
+}
+.project-directory li > a > span:first-child {
+  background: color-mix(in srgb, var(--tone, var(--wm-primary)) 13%, var(--wm-surface));
+  color: var(--label, var(--wm-primary));
+}
+[data-tone] {
+  --tone: var(--wm-accent-blue);
+}
+[data-tone='purple'] {
+  --tone: var(--wm-accent-purple);
+}
+[data-tone='pink'] {
+  --tone: var(--wm-accent-pink);
+}
+[data-tone='orange'],
+[data-tone='in_progress'] {
+  --tone: var(--wm-accent-orange);
+}
+[data-tone='green'],
+[data-tone='done'] {
+  --tone: var(--wm-accent-green);
+}
+.board-lane {
+  border-top: 3px solid var(--tone);
+  background-image: linear-gradient(
+    color-mix(in srgb, var(--tone) 14%, transparent),
+    transparent 12rem
+  );
+}
+.issue-tile,
+.project-directory a {
+  background-image: linear-gradient(
+    112deg,
+    color-mix(in srgb, var(--tone, var(--wm-primary)) 9%, transparent),
+    transparent 55%
+  );
+  transition:
+    transform 0.18s,
+    outline-color 0.18s;
+  outline: 1px solid transparent;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  a:hover .issue-tile,
+  .project-directory a:hover {
+    transform: translateY(-2px);
+    outline-color: color-mix(in srgb, var(--tone, var(--wm-primary)) 38%, transparent);
+  }
+}
+.project-directory.project-cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+}
+.project-cards li > a {
+  border-top: 3px solid var(--tone, var(--wm-primary));
+}
+.creation-page {
+  max-width: 48rem;
+}
+.creation-page form {
+  padding: 1.5rem;
+  background: var(--wm-surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--wm-shadow);
+}
+.privacy-layout > * {
+  min-width: 0;
+  grid-column: 1/-1;
+}
+@media (min-width: 1050px) {
+  .privacy-layout:has(.company-settings) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .privacy-layout:has(.company-settings) > :is(.company-settings, .personal-settings) {
+    grid-column: auto;
+  }
+}
+.personal-settings,
+.company-settings,
+#invite {
+  background-image: linear-gradient(
+    130deg,
+    color-mix(in srgb, var(--tone, var(--wm-accent-blue)) 8%, transparent),
+    transparent 65%
+  );
+}
+.company-settings {
+  --tone: var(--wm-accent-green);
+}
+.issue-workspace > div:first-child > header {
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--wm-primary-soft) 60%, transparent),
+    transparent 78%
+  );
+  margin-inline: -1.25rem;
+  padding-inline: 1.25rem;
+}
+@media (min-width: 640px) {
+  .issue-workspace > div:first-child > header {
+    margin-inline: -1.75rem;
+    padding-inline: 1.75rem;
+  }
+}
+.issue-workspace > :last-child {
+  background-image: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--wm-accent-blue) 6%, transparent),
+    transparent 60%
+  );
+}
+.account-entry,
+.policy-page {
+  background-image:
+    radial-gradient(ellipse 70% 60% at 5% 0%, var(--wm-primary-soft), transparent),
+    radial-gradient(
+      ellipse 45% 36% at 45% 100%,
+      color-mix(in srgb, var(--wm-accent-green) 9%, transparent),
+      transparent
+    );
+}
+.account-entry input:not([type='checkbox']) {
+  background-color: var(--wm-surface);
+}
+.account-entry main h1,
+.policy-page h1 {
+  letter-spacing: -0.04em;
+}
+.policy-page article h2 {
+  color: var(--wm-primary);
+}
+@media (max-width: 639px) {
+  .project-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    padding: 3px 0 6px;
+  }
+  .project-tabs a {
+    flex: 1 0 auto;
+    padding-inline: 6px;
+    font-size: 0.8125rem;
+  }
+  .sprint-overview {
+    gap: 0.625rem;
+    padding: 0.875rem;
+  }
+  .sprint-overview > a {
+    margin-left: auto;
+  }
+  .workspace-banner > svg {
+    width: 43%;
+    height: auto;
+    top: auto;
+    bottom: 0;
+  }
+}
+
+.desktop-nav[data-compact='true'] .sidebar-links li a {
+  position: relative;
+  justify-content: center;
+  padding-inline: 0;
+}
+
+/* Shared accents for workspace navigation and page backgrounds. */
+[data-nav='home'],
+[data-view='home'],
+[data-nav='settings/mail'],
+[data-view='mail'] {
+  --section-color: var(--wm-accent-purple);
+  --section-ink: var(--wm-primary);
+}
+[data-nav='my-work'],
+[data-view='my-work'],
+[data-nav='settings/privacy'],
+[data-view='privacy'],
+[data-view='board'] {
+  --section-color: var(--wm-accent-blue);
+  --section-ink: var(--wm-sky-ink);
+}
+[data-nav='calendar'],
+[data-view='calendar'],
+[data-nav='members'],
+[data-view='members'],
+[data-view='backlog'] {
+  --section-color: var(--wm-accent-pink);
+  --section-ink: var(--wm-rose-ink);
+}
+[data-nav='chats'],
+[data-view='chats'],
+[data-nav='help'],
+[data-view='help'],
+[data-view='reports'] {
+  --section-color: var(--wm-accent-green);
+  --section-ink: var(--wm-success);
+}
+[data-nav='notifications'],
+[data-view='notifications'],
+[data-view='projects'] {
+  --section-color: var(--wm-accent-orange);
+  --section-ink: var(--wm-amber-ink);
+}
+.sidebar-links ul:first-child a[data-nav] > svg {
+  background: color-mix(in srgb, var(--section-color, var(--wm-primary)) 16%, var(--wm-surface));
+  color: var(--section-ink, var(--wm-primary));
+}
+.sidebar-links ul:first-child a[aria-current='page'] {
+  color: var(--section-ink, var(--wm-primary));
+  background: linear-gradient(
+    110deg,
+    color-mix(in srgb, var(--section-color, var(--wm-primary)) 19%, var(--wm-surface)),
+    color-mix(in srgb, var(--section-color, var(--wm-primary)) 8%, var(--wm-surface))
+  );
+  box-shadow: inset 3px 0 var(--section-color, var(--wm-primary));
+}
+.sidebar-links ul:first-child a[aria-current='page'] > svg {
+  background: var(--wm-surface);
+}
+.sidebar-links a[data-nav]:not([aria-current]):hover {
+  background: color-mix(in srgb, var(--section-color, var(--wm-primary)) 9%, var(--wm-surface));
+}
+.desktop-nav[data-compact='true'] .sidebar-links a {
+  width: 44px;
+  margin-inline: auto;
+}
+.desktop-nav[data-compact='true'] .sidebar-panel > a {
+  width: 44px;
+  margin: auto;
+}
+.desktop-nav[data-compact='true'] .sidebar-links section li a span {
+  border-radius: 9px;
+  padding-block: 5px;
+  background: var(--wm-primary-soft);
+}
+.desktop-nav[data-compact='true'] .sidebar-toggle svg {
+  opacity: 0;
+}
+.desktop-nav[data-compact='true'] .sidebar-toggle:is(:hover, :focus-visible) img {
+  opacity: 0;
+}
+.desktop-nav[data-compact='true'] .sidebar-toggle:is(:hover, :focus-visible) svg {
+  opacity: 1;
+}
+.workspace-frame > div > header {
+  background-image: linear-gradient(
+    100deg,
+    transparent 45%,
+    color-mix(in srgb, var(--wm-accent-purple) 6%, transparent)
+  );
+}
+.member-avatar {
+  background-image: linear-gradient(
+    145deg,
+    color-mix(in srgb, currentColor 3%, transparent),
+    color-mix(in srgb, currentColor 14%, transparent)
+  );
+}
+.sprint-overview {
+  background-image: linear-gradient(
+    110deg,
+    color-mix(in srgb, var(--wm-accent-blue) 13%, transparent),
+    transparent 58%,
+    color-mix(in srgb, var(--wm-accent-green) 10%, transparent)
+  );
+}
+.project-tabs a:nth-child(1) {
+  --tab: var(--wm-sky-ink);
+}
+.project-tabs a:nth-child(2) {
+  --tab: var(--wm-rose-ink);
+}
+.project-tabs a[href$='/chat'] {
+  --tab: var(--wm-success);
+}
+.project-tabs a[href$='/reports'] {
+  --tab: var(--wm-amber-ink);
+}
+.project-tabs a:not([aria-current]) svg {
+  color: var(--tab, var(--wm-primary));
+}
+@media (max-width: 639px) {
+  .project-tabs a svg {
+    display: none;
+  }
+}
+#main[data-view='calendar'] > section > header,
+#main[data-view='notifications'] .page-content > ul,
+#main[data-view='members'] #invite,
+#main[data-view='privacy'] section:has(> #password-heading) {
+  background-image: linear-gradient(
+    110deg,
+    color-mix(in srgb, var(--section-color) 8%, transparent),
+    transparent 75%
+  );
+}
+.project-chat {
+  background-image:
+    radial-gradient(
+      circle at 1px 1px,
+      color-mix(in srgb, var(--wm-primary) 11%, transparent) 1px,
+      transparent 1.2px
+    ),
+    radial-gradient(
+      ellipse at top right,
+      color-mix(in srgb, var(--wm-accent-purple) 11%, transparent),
+      transparent 64%
+    ),
+    radial-gradient(
+      ellipse at bottom left,
+      color-mix(in srgb, var(--wm-accent-green) 10%, transparent),
+      transparent 60%
+    );
+  background-size:
+    22px 22px,
+    100% 100%,
+    100% 100%;
+}
+
+@keyframes wm-fade {
+  from {
+    opacity: 0.3;
+  }
+}
+@keyframes wm-label {
+  from {
+    opacity: 0;
+    transform: translateX(-5px);
+  }
+}
+@keyframes wm-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+  65% {
+    transform: scale(1.055);
+  }
+}
+@keyframes wm-fly {
+  from {
+    opacity: 0;
+    transform: translate(-15px, 8px);
+  }
+}
+@keyframes wm-finish {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.92);
+  }
+  14%,
+  85% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes wm-spark {
+  from {
+    opacity: 1;
+    transform: translateY(-12px);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-88px) rotate(210deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #main:not([data-view='home']) {
+    animation: wm-fade 170ms ease-out;
+  }
+  .sidebar-hint:not([hidden]) {
+    animation: wm-label 120ms ease-out;
+  }
+  .sidebar-toggle > *,
+  .sidebar-links a svg,
+  .project-tabs svg,
+  button[data-slot='button'] svg,
+  .workspace-frame > div > header a svg {
+    transition:
+      transform 165ms ease-out,
+      opacity 130ms ease-out;
+  }
+  .desktop-nav[data-compact='true'] .sidebar-toggle:is(:hover, :focus-visible) img {
+    transform: scale(0.8);
+  }
+  .sidebar-links a[aria-current='page'] svg,
+  .project-tabs a[aria-current='page'] svg,
+  button[aria-pressed='true'] > svg,
+  .sidebar-panel a > .rounded-full {
+    animation: wm-pop 240ms ease-out;
+  }
+  .workspace-banner > svg {
+    animation: wm-fly 430ms ease-out;
+  }
+  dialog[open]:not(.workspace-menu) {
+    animation: wm-fade 150ms ease-out;
+  }
+  dialog[open]::backdrop {
+    animation: wm-fade 160ms ease-out;
+  }
+  #main article > div[id^='guide-']:not([hidden]) {
+    animation: arrive 170ms ease-out;
+  }
+  .completion {
+    animation: wm-finish 1.7s ease both;
+  }
+  .completion i {
+    background: var(--wm-accent-pink);
+    animation: wm-spark 600ms ease-out both;
+  }
+  .completion span:nth-of-type(even) i {
+    background: var(--wm-accent-blue);
+    animation-delay: 75ms;
+  }
+  .completion span:nth-of-type(3n) i {
+    background: var(--wm-accent-orange);
+  }
+  .completion span:nth-of-type(4n) i {
+    background: var(--wm-accent-green);
+  }
+  @media (hover: hover) {
+    .sidebar-links a:hover svg,
+    .workspace-frame > div > header a:hover svg {
+      transform: rotate(-8deg) scale(1.11);
+    }
+    .project-tabs a:hover svg,
+    button[data-slot='button']:enabled:hover svg {
+      transform: scale(1.12);
+    }
+    .workspace-frame :is(a, button).bg-primary.text-primary-fg {
+      transition:
+        translate 150ms ease,
+        opacity 150ms ease;
+    }
+    .workspace-frame :is(a, button:enabled).bg-primary.text-primary-fg:hover {
+      translate: 0 -1px;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .completion span {
+    display: none;
+  }
+}
+
+.chat-mark {
+  background: linear-gradient(135deg, #3579f5, #6840db 58%, #b739c9);
+  box-shadow:
+    inset 0 1px 0 #ffffff45,
+    0 4px 12px #6042e025;
+}
+.project-chat > header {
+  background-image: linear-gradient(
+    105deg,
+    color-mix(in srgb, var(--wm-accent-purple) 12%, transparent),
+    transparent 53%,
+    color-mix(in srgb, var(--wm-accent-green) 9%, transparent)
+  );
+}
+.project-chat .chat-bubble[data-mine='true'] {
+  background: linear-gradient(
+    120deg,
+    var(--wm-primary-soft),
+    color-mix(in srgb, var(--wm-accent-purple) 19%, var(--wm-surface))
+  );
+  border-color: color-mix(in srgb, var(--wm-primary) 24%, var(--wm-surface));
+}
+.project-chat .chat-bubble[data-mine='false'] {
+  background-image: linear-gradient(
+    110deg,
+    color-mix(in srgb, var(--wm-accent-green) 6%, transparent),
+    transparent 90%
+  );
+}
+.project-chat .chat-bubble blockquote {
+  overflow-wrap: anywhere;
+}
+.chat-composer:focus-within {
+  border-color: var(--wm-primary);
+  box-shadow: var(--wm-focus);
+}
+.chat-composer textarea:focus-visible {
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .project-chat [role='log'] > div > div:last-child .chat-bubble {
+    animation: arrive 180ms ease-out;
+  }
+  .project-chat header + div:not([role='log']) {
+    animation: wm-fade 150ms ease-out;
+  }
+  .chat-composer button svg {
+    transition: transform 160ms ease-out;
+  }
+  .chat-composer button[type='submit']:enabled:hover svg {
+    transform: translate(2px, -2px);
+  }
+  .chat-composer button[type='button']:hover svg {
+    transform: rotate(-12deg);
+  }
 }
