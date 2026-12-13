@@ -1,0 +1,53 @@
+import { MessageSquare, Paperclip, Eye } from 'lucide-react';
+import { cn } from '../lib/cn';
+import { AvatarStack } from './Avatar';
+
+export type Accent = 'pink' | 'green' | 'blue' | 'orange' | 'ink';
+
+const bar: Record<Accent, string> = {
+  pink: 'bg-pink',
+  green: 'bg-green',
+  blue: 'bg-blue',
+  orange: 'bg-orange',
+  ink: 'bg-ink',
+};
+
+export interface IssueCardProps {
+  issueKey: string;
+  title: string;
+  summary: string;
+  accent: Accent;
+  people: string[];
+  watchers: number;
+  comments: number;
+  attachments: number;
+}
+
+/** Board / lineup card: coloured left bar, title, two-line summary, avatars and counters. */
+export function IssueCard(p: IssueCardProps) {
+  return (
+    <article className="relative flex min-h-[132px] flex-col overflow-hidden rounded-card bg-surface p-4 pl-5 shadow-card">
+      <span
+        aria-hidden
+        className={cn('absolute inset-y-3 left-0 w-1 rounded-r-full', bar[p.accent])}
+      />
+      <p className="text-xs font-semibold text-muted">{p.issueKey}</p>
+      <h3 className="mt-0.5 font-semibold leading-snug">{p.title}</h3>
+      <p className="mt-1 line-clamp-2 text-[13px] text-muted">{p.summary}</p>
+      <div className="mt-auto flex items-center justify-between pt-3">
+        <AvatarStack names={p.people} size={24} />
+        <div className="flex items-center gap-3 text-xs text-muted">
+          <span className="flex items-center gap-1" aria-label={`${p.watchers} watchers`}>
+            <Eye size={14} aria-hidden /> {p.watchers}
+          </span>
+          <span className="flex items-center gap-1" aria-label={`${p.comments} comments`}>
+            <MessageSquare size={14} aria-hidden /> {p.comments}
+          </span>
+          <span className="flex items-center gap-1" aria-label={`${p.attachments} attachments`}>
+            <Paperclip size={14} aria-hidden /> {p.attachments}
+          </span>
+        </div>
+      </div>
+    </article>
+  );
+}

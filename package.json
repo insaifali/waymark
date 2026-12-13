@@ -1,0 +1,56 @@
+{
+  "name": "waymark",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Waymark — multi-company project tracker with live boards, project chat and per-company email.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n web,api,worker -c blue,green,magenta \"npm run dev -w @waymark/web\" \"npm run dev -w @waymark/api\" \"npm run dev -w @waymark/worker\"",
+    "build": "npm run typecheck && npm run build -w @waymark/web",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc -p . && npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:seed": "prisma db seed",
+    "db:studio": "prisma studio",
+    "db:validate": "prisma validate",
+    "postinstall": "prisma generate",
+    "audit": "npm audit --audit-level=high",
+    "upgrade:check": "npx npm-check-updates --workspaces --root --target minor",
+    "upgrade:latest": "npx npm-check-updates --workspaces --root --target minor -u && npm install && npm test && npm run typecheck"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "26.6.12",
+    "@waymark/core": "*",
+    "@waymark/db": "*",
+    "concurrently": "10.1.0",
+    "dotenv": "18.0.10",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.15.0",
+    "prettier": "3.10.2",
+    "prisma": "7.10.1",
+    "tsx": "4.23.16",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0",
+    "vitest": "5.1.2"
+  },
+  "overrides": {
+    "effect": "^3.22.1"
+  }
+}

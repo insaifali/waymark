@@ -1,0 +1,25 @@
+# Local development services. Start: npm run db:up   Stop: npm run db:down
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: waymark
+      POSTGRES_PASSWORD: waymark
+      POSTGRES_DB: waymark
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./prisma/init-shadow.sql:/docker-entrypoint-initdb.d/init-shadow.sql:ro
+
+  mailpit:
+    # Catches ALL development email. Web UI: http://localhost:8025  SMTP: localhost:1025
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:8025:8025'
+      - '127.0.0.1:1025:1025'
+
+volumes:
+  pgdata:

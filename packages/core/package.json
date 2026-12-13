@@ -1,0 +1,13 @@
+{
+  "name": "@waymark/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Pure business logic. No database, no network, no Date.now() inside — pass time in.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  }
+}

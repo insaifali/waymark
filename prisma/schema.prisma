@@ -1,0 +1,627 @@
+// Waymark database schema.
+// Rules: every tenant table has organizationId (indexed) and every query is scoped by it.
+// The auth tables (User…Invitation) follow Better Auth's schema; in Phase 3 run
+// `npx @better-auth/cli generate` and reconcile any differences before migrating.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../packages/db/src/generated"
+  moduleFormat        = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────── Auth + companies (Better Auth) ─────────────
+
+model User {
+  id            String    @id @default(cuid())
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  sessions          Session[]
+  accounts          Account[]
+  memberships       Member[]
+  invitationsSent   Invitation[]             @relation("Inviter")
+  projectMembers    ProjectMember[]
+  reportedIssues    Issue[]                  @relation("Reporter")
+  assignedIssues    Issue[]                  @relation("Assignee")
+  comments          Comment[]
+  watching          IssueWatcher[]
+  activities        Activity[]
+  notifications     Notification[]
+  notificationPrefs NotificationPreference[]
+  chatMembers       ChatMember[]
+  chatMessages      ChatMessage[]
+  attachments       Attachment[]
+
+  @@map("user")
+}
+
+model Session {
+  id                   String   @id @default(cuid())
+  token                String   @unique
+  expiresAt            DateTime
+  ipAddress            String?
+  userAgent            String?
+  activeOrganizationId String?
+  userId               String
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id @default(cuid())
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String? // hash managed by Better Auth only
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+model Organization {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  logo      String?
+  metadata  String?
+  createdAt DateTime @default(now())
+
+  // Waymark settings
+  chatRetentionDays    Int?      // null = keep forever
+  onboardingMailSkipped Boolean  @default(false)
+  deletionRequestedAt  DateTime?
+
+  members        Member[]
+  invitations    Invitation[]
+  projects       Project[]
+  mailConfig     MailConfig?
+  mailLogs       MailLog[]
+  auditLogs      AuditLog[]
+  labels         Label[]
+  chatChannels   ChatChannel[]
+  chatMessages   ChatMessage[]
+  issues         Issue[]
+  notifications  Notification[]
+
+  @@map("organization")
+}
+
+enum OrgRole {
+  owner
+  admin
+  member
+  viewer
+}
+
+model Member {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role           OrgRole      @default(member)
+  createdAt      DateTime     @default(now())
+
+  @@unique([organizationId, userId])
+  @@index([userId])
+  @@map("member")
+}
+
+enum InvitationStatus {
+  pending
+  accepted
+  rejected
+  canceled
+}
+
+model Invitation {
+  id             String           @id @default(cuid())
+  organizationId String
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  email          String
+  role           OrgRole          @default(member)
+  status         InvitationStatus @default(pending)
+  expiresAt      DateTime
+  inviterId      String
+  inviter        User             @relation("Inviter", fields: [inviterId], references: [id], onDelete: Cascade)
+  createdAt      DateTime         @default(now())
+
+  @@index([organizationId])
+  @@index([email])
+  @@map("invitation")
+}
+
+// ───────────── Projects, workflows, issues ─────────────
+
+model Project {
+  id              String       @id @default(cuid())
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  key             String // e.g. "ALI" — unique per company
+  name            String
+  description     String?
+  nextIssueNumber Int          @default(1)
+  archivedAt      DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  members     ProjectMember[]
+  workflow    Workflow?
+  issues      Issue[]
+  sprints     Sprint[]
+  chatChannel ChatChannel?
+
+  @@unique([organizationId, key])
+  @@index([organizationId])
+}
+
+enum ProjectRole {
+  lead
+  member
+  viewer
+}
+
+model ProjectMember {
+  id             String      @id @default(cuid())
+  organizationId String
+  projectId      String
+  project        Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role           ProjectRole @default(member)
+  createdAt      DateTime    @default(now())
+
+  @@unique([projectId, userId])
+  @@index([organizationId])
+  @@index([userId])
+}
+
+model Workflow {
+  id             String               @id @default(cuid())
+  organizationId String
+  projectId      String               @unique
+  project        Project              @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name           String
+  statuses       WorkflowStatus[]
+  transitions    WorkflowTransition[]
+
+  @@index([organizationId])
+}
+
+enum StatusCategory {
+  todo
+  in_progress
+  done
+}
+
+model WorkflowStatus {
+  id             String         @id @default(cuid())
+  organizationId String
+  workflowId     String
+  workflow       Workflow       @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  name           String
+  category       StatusCategory
+  position       Int
+  wipLimit       Int?
+  color          String         @default("slate")
+
+  issues          Issue[]
+  transitionsFrom WorkflowTransition[] @relation("FromStatus")
+  transitionsTo   WorkflowTransition[] @relation("ToStatus")
+
+  @@unique([workflowId, name])
+  @@index([organizationId])
+}
+
+model WorkflowTransition {
+  id             String         @id @default(cuid())
+  organizationId String
+  workflowId     String
+  workflow       Workflow       @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  fromStatusId   String
+  fromStatus     WorkflowStatus @relation("FromStatus", fields: [fromStatusId], references: [id], onDelete: Cascade)
+  toStatusId     String
+  toStatus       WorkflowStatus @relation("ToStatus", fields: [toStatusId], references: [id], onDelete: Cascade)
+  // Rules checked by packages/core canTransition()
+  onlyAssignee     Boolean @default(false)
+  requireAssignee  Boolean @default(false)
+  requireEstimate  Boolean @default(false)
+  allowedOrgRoles  OrgRole[] @default([])
+
+  @@unique([fromStatusId, toStatusId])
+  @@index([organizationId])
+}
+
+enum IssueType {
+  epic
+  story
+  task
+  bug
+  subtask
+}
+
+enum Priority {
+  lowest
+  low
+  medium
+  high
+  highest
+}
+
+model Issue {
+  id             String         @id @default(cuid())
+  organizationId String
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  projectId      String
+  project        Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  number         Int // ALI-<number>
+  type           IssueType      @default(task)
+  title          String
+  description    String? // plain text / sanitised markdown
+  statusId       String
+  status         WorkflowStatus @relation(fields: [statusId], references: [id])
+  priority       Priority       @default(medium)
+  storyPoints    Int?
+  dueDate        DateTime?
+  rank           String // fractional rank key (packages/core rank.ts)
+  version        Int            @default(1) // bumps on every write; used for live-update ordering
+  reporterId     String
+  reporter       User           @relation("Reporter", fields: [reporterId], references: [id])
+  assigneeId     String?
+  assignee       User?          @relation("Assignee", fields: [assigneeId], references: [id])
+  parentId       String?
+  parent         Issue?         @relation("Parent", fields: [parentId], references: [id], onDelete: SetNull)
+  children       Issue[]        @relation("Parent")
+  sprintId       String?
+  sprint         Sprint?        @relation(fields: [sprintId], references: [id], onDelete: SetNull)
+  resolvedAt     DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  comments    Comment[]
+  attachments Attachment[]
+  labels      IssueLabel[]
+  watchers    IssueWatcher[]
+  linksFrom   IssueLink[]    @relation("LinkFrom")
+  linksTo     IssueLink[]    @relation("LinkTo")
+  activities  Activity[]
+
+  @@unique([projectId, number])
+  @@index([organizationId])
+  @@index([projectId, statusId, rank])
+  @@index([sprintId])
+  @@index([assigneeId])
+}
+
+model Label {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  color          String       @default("blue")
+  issues         IssueLabel[]
+
+  @@unique([organizationId, name])
+}
+
+model IssueLabel {
+  issueId String
+  issue   Issue  @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  labelId String
+  label   Label  @relation(fields: [labelId], references: [id], onDelete: Cascade)
+
+  @@id([issueId, labelId])
+}
+
+model IssueWatcher {
+  issueId String
+  issue   Issue  @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  userId  String
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([issueId, userId])
+}
+
+enum LinkType {
+  blocks
+  duplicates
+  relates_to
+}
+
+model IssueLink {
+  id             String   @id @default(cuid())
+  organizationId String
+  fromIssueId    String
+  fromIssue      Issue    @relation("LinkFrom", fields: [fromIssueId], references: [id], onDelete: Cascade)
+  toIssueId      String
+  toIssue        Issue    @relation("LinkTo", fields: [toIssueId], references: [id], onDelete: Cascade)
+  type           LinkType
+
+  @@unique([fromIssueId, toIssueId, type])
+  @@index([organizationId])
+}
+
+model Comment {
+  id             String    @id @default(cuid())
+  organizationId String
+  issueId        String
+  issue          Issue     @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  authorId       String
+  author         User      @relation(fields: [authorId], references: [id])
+  body           String
+  editedAt       DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([organizationId])
+  @@index([issueId, createdAt])
+}
+
+model Attachment {
+  id             String   @id @default(cuid())
+  organizationId String
+  issueId        String
+  issue          Issue    @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  uploaderId     String
+  uploader       User     @relation(fields: [uploaderId], references: [id])
+  fileName       String
+  mimeType       String
+  sizeBytes      Int
+  storageKey     String // private bucket key, served via short-lived signed URL
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([issueId])
+}
+
+enum SprintState {
+  planned
+  active
+  completed
+}
+
+model Sprint {
+  id             String      @id @default(cuid())
+  organizationId String
+  projectId      String
+  project        Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name           String
+  goal           String?
+  state          SprintState @default(planned)
+  startDate      DateTime?
+  endDate        DateTime?
+  completedAt    DateTime?
+  committedPoints Int?
+  issues         Issue[]
+
+  @@index([organizationId])
+  @@index([projectId, state])
+}
+
+// Every change to an issue — drives history, notifications, reports and automation.
+model Activity {
+  id             String   @id @default(cuid())
+  organizationId String
+  issueId        String
+  issue          Issue    @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  actorId        String
+  actor          User     @relation(fields: [actorId], references: [id])
+  type           String // e.g. "issue.created", "issue.moved", "field.changed"
+  field          String?
+  fromValue      String?
+  toValue        String?
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([issueId, createdAt])
+}
+
+// ───────────── Notifications + mail ─────────────
+
+model Notification {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event          String // see packages/core notifications.ts NotificationEvent
+  title          String
+  link           String
+  readAt         DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@index([userId, readAt])
+  @@index([organizationId])
+}
+
+model NotificationPreference {
+  id      String  @id @default(cuid())
+  userId  String
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event   String
+  inApp   Boolean @default(true)
+  email   Boolean @default(true)
+
+  @@unique([userId, event])
+}
+
+enum MailProvider {
+  SMTP
+  GOOGLE_OAUTH2
+  MICROSOFT_OAUTH2
+}
+
+enum MailSecureMode {
+  TLS
+  STARTTLS
+}
+
+enum MailConfigStatus {
+  UNVERIFIED
+  VERIFIED
+  FAILING
+}
+
+// One per company. Secret (password / OAuth refresh token) is AES-256-GCM encrypted.
+// The API must NEVER return secretEncrypted/secretIv/secretTag to the browser.
+model MailConfig {
+  id              String           @id @default(cuid())
+  organizationId  String           @unique
+  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  provider        MailProvider     @default(SMTP)
+  host            String
+  port            Int
+  secureMode      MailSecureMode   @default(STARTTLS)
+  username        String
+  secretEncrypted String
+  secretIv        String
+  secretTag       String
+  keyVersion      Int              @default(1)
+  fromName        String
+  fromAddress     String
+  replyTo         String?
+  status          MailConfigStatus @default(UNVERIFIED)
+  lastVerifiedAt  DateTime?
+  lastErrorCode   String?
+  hourlyLimit     Int              @default(300)
+  updatedById     String
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+}
+
+enum MailStatus {
+  QUEUED
+  SENT
+  RETRYING
+  FAILED
+  BLOCKED_NO_CONFIG
+  DROPPED
+}
+
+// No email body and no secrets are ever stored here.
+model MailLog {
+  id                String       @id @default(cuid())
+  organizationId    String
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  jobId             String?
+  template          String
+  recipientUserId   String?
+  status            MailStatus   @default(QUEUED)
+  attempts          Int          @default(0)
+  providerMessageId String?
+  errorCode         String?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  @@index([organizationId, status])
+  @@index([createdAt])
+}
+
+// ───────────── Project team chat ─────────────
+
+enum ChatChannelType {
+  PROJECT
+}
+
+model ChatChannel {
+  id             String          @id @default(cuid())
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  projectId      String          @unique
+  project        Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  type           ChatChannelType @default(PROJECT)
+  createdAt      DateTime        @default(now())
+
+  members  ChatMember[]
+  messages ChatMessage[]
+
+  @@index([organizationId])
+}
+
+model ChatMember {
+  id                     String      @id @default(cuid())
+  organizationId         String
+  channelId              String
+  channel                ChatChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  userId                 String
+  user                   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lastDeliveredMessageId String?
+  lastReadMessageId      String?
+  mutedUntil             DateTime?
+  joinedAt               DateTime    @default(now())
+
+  @@unique([channelId, userId])
+  @@index([userId])
+  @@index([organizationId])
+}
+
+model ChatMessage {
+  id              String        @id @default(cuid())
+  organizationId  String
+  organization    Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  channelId       String
+  channel         ChatChannel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  senderId        String? // null = system message
+  sender          User?         @relation(fields: [senderId], references: [id], onDelete: SetNull)
+  body            String // plain text only, max 4000 chars
+  replyToId       String?
+  replyTo         ChatMessage?  @relation("Reply", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies         ChatMessage[] @relation("Reply")
+  clientMessageId String? // idempotency key from the sender's device
+  editedAt        DateTime?
+  deletedAt       DateTime?
+  createdAt       DateTime      @default(now())
+
+  @@unique([senderId, clientMessageId])
+  @@index([channelId, createdAt])
+  @@index([organizationId])
+}
+
+// ───────────── Security audit trail ─────────────
+
+model AuditLog {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  actorId        String?
+  action         String // e.g. "mail_config.updated", "member.role_changed", "data.exported"
+  targetType     String?
+  targetId       String?
+  ipAddress      String?
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId, createdAt])
+}

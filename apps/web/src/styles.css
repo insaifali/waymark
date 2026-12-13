@@ -1,0 +1,215 @@
+@import '@fontsource-variable/manrope';
+@import 'tailwindcss';
+
+/* dark: variant follows the data-theme attribute set by the theme switch */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/*
+ * Waymark design tokens (from docs/design-reference-*.png — style, not content).
+ * Change colours HERE only; components use the semantic names below.
+ */
+:root {
+  --wm-canvas: #dcdffd; /* page behind the app frame */
+  --wm-bg: #f1f3ff; /* app background */
+  --wm-surface: #ffffff; /* cards, sidebar, modals */
+  --wm-surface-2: #eef0ff; /* inputs, hover, column backgrounds */
+  --wm-border: #dce0f6;
+  --wm-fg: #202149; /* main text */
+  --wm-muted: #54597a; /* secondary text */
+  --wm-subtle: #8a8ea0; /* hints, placeholders — never for body text */
+  --wm-primary: #493bce; /* buttons, active tab, links */
+  --wm-primary-fg: #ffffff;
+  --wm-primary-soft: #e4e3ff;
+  --wm-ink: #202149; /* dark pill: active nav item, "Calendar" button */
+  --wm-ink-fg: #ffffff;
+  --wm-accent-pink: #f03078;
+  --wm-accent-green: #05b591;
+  --wm-accent-blue: #3e7bfa;
+  --wm-accent-orange: #f59e3b;
+  --wm-accent-purple: #8b5cf6;
+  --wm-success: #08775e;
+  --wm-danger: #d92d4a;
+  --wm-warning: #b7791f;
+  --wm-shadow: 0 1px 2px rgb(30 31 37 / 0.04), 0 4px 16px rgb(30 31 37 / 0.06);
+  --wm-focus: 0 0 0 3px rgb(77 93 250 / 0.35);
+  --wm-sprint: #5938d2;
+  --wm-sprint-fg: #fff;
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --wm-canvas: #080c21;
+  --wm-bg: #101630;
+  --wm-surface: #1b2242;
+  --wm-surface-2: #252e54;
+  --wm-border: #38436b;
+  --wm-fg: #e9ebf2;
+  --wm-muted: #bac4e6;
+  --wm-subtle: #7d8396;
+  --wm-primary: #b5adff;
+  --wm-primary-fg: #11132e;
+  --wm-primary-soft: #343465;
+  --wm-ink: #e9ebf2;
+  --wm-ink-fg: #101630;
+  --wm-accent-pink: #f06292;
+  --wm-accent-green: #42ddb7;
+  --wm-accent-blue: #72b4ff;
+  --wm-accent-orange: #f7ad5a;
+  --wm-accent-purple: #a78bfa;
+  --wm-success: #3ccf7f;
+  --wm-danger: #ff6b81;
+  --wm-warning: #f2c14e;
+  --wm-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 20px rgb(0 0 0 / 0.35);
+  --wm-focus: 0 0 0 3px rgb(111 124 255 / 0.45);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-canvas: var(--wm-canvas);
+  --color-bg: var(--wm-bg);
+  --color-surface: var(--wm-surface);
+  --color-surface-2: var(--wm-surface-2);
+  --color-border: var(--wm-border);
+  --color-fg: var(--wm-fg);
+  --color-muted: var(--wm-muted);
+  --color-subtle: var(--wm-subtle);
+  --color-primary: var(--wm-primary);
+  --color-primary-fg: var(--wm-primary-fg);
+  --color-primary-soft: var(--wm-primary-soft);
+  --color-ink: var(--wm-ink);
+  --color-ink-fg: var(--wm-ink-fg);
+  --color-pink: var(--wm-accent-pink);
+  --color-green: var(--wm-accent-green);
+  --color-blue: var(--wm-accent-blue);
+  --color-orange: var(--wm-accent-orange);
+  --color-purple: var(--wm-accent-purple);
+  --color-success: var(--wm-success);
+  --color-danger: var(--wm-danger);
+  --color-warning: var(--wm-warning);
+  --radius-card: 14px;
+  --radius-frame: 28px;
+  --shadow-card: var(--wm-shadow);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-canvas font-sans text-fg antialiased;
+  font-size: 14px;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--wm-focus);
+  border-radius: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.sprint-card {
+  background: var(--wm-sprint);
+  color: var(--wm-sprint-fg);
+}
+
+.sprint-card button {
+  background: var(--wm-sprint-fg);
+  color: var(--wm-sprint);
+}
+
+.theme-toggle {
+  background: color-mix(in srgb, var(--wm-accent-orange) 32%, var(--wm-surface));
+}
+
+.theme-toggle[aria-checked='true'] {
+  background: var(--wm-primary-soft);
+  color: var(--wm-primary);
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes check-in {
+  from {
+    transform: scale(0.75);
+  }
+  65% {
+    transform: scale(1.1);
+  }
+}
+
+@keyframes turn {
+  from {
+    transform: rotate(-55deg) scale(0.7);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .setup-page > section {
+    animation: arrive 320ms ease-out backwards;
+  }
+
+  .setup-page > section:nth-child(2) {
+    animation-delay: 50ms;
+  }
+  .setup-page > section:nth-child(3) {
+    animation-delay: 100ms;
+  }
+  .setup-page > section:nth-child(4) {
+    animation-delay: 150ms;
+  }
+
+  .check-passed,
+  .setup-page [aria-selected='true'] span {
+    animation: check-in 280ms ease-out;
+  }
+
+  .theme-toggle svg {
+    animation: turn 300ms ease-out;
+  }
+
+  :where(body, .bg-bg, .bg-surface, .bg-surface-2, button, nav a, .sprint-card svg) {
+    transition:
+      background-color 180ms,
+      color 180ms,
+      border-color 180ms,
+      translate 180ms;
+  }
+
+  .setup-page article,
+  .setup-page a {
+    transition:
+      translate 180ms,
+      background-color 180ms;
+  }
+
+  @media (hover: hover) {
+    .setup-page article:hover,
+    .setup-page a:hover {
+      translate: 0 -3px;
+    }
+
+    .sprint-card:hover > svg {
+      translate: 4px -4px;
+    }
+  }
+
+  button:active {
+    translate: 0 1px;
+  }
+}
