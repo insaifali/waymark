@@ -1,3 +1,4 @@
+import { IssueView } from './pages/Issues';
 import { Projects } from './pages/Projects';
 import { JoinCompany, IncomingInvitations } from './pages/Invitations';
 import { Preferences, Unsubscribe } from './pages/Preferences';
@@ -125,6 +126,10 @@ function Workspace() {
                 </div>
               }
             />
+            <Route
+              path="/issues/:issueKey"
+              element={<IssueView membershipId={projectProps.membershipId} />}
+            />
             <Route path="/search" element={<QuickFind projects={projects} />} />
             <Route path="/projects" element={<Projects {...projectProps} mode="list" />} />
             <Route
@@ -137,7 +142,14 @@ function Workspace() {
             />
             <Route
               path="/projects/:key/:view"
-              element={<ProjectPage projects={projects} manage={admin} />}
+              element={
+                <ProjectPage
+                  membershipId={projectProps.membershipId}
+                  create={create}
+                  projects={projects}
+                  manage={admin}
+                />
+              }
             />
           </>
         )}

@@ -325,11 +325,9 @@ export interface WorkspaceIssue {
   status: string;
   category: 'todo' | 'in_progress' | 'done';
   assigned: boolean;
-  watching: boolean;
   assignee: string | null;
   due: string | null;
   comments: number;
-  watchers: number;
   attachments: number;
 }
 
@@ -345,3 +343,94 @@ export type ProjectDirectoryEntry = {
   archived: boolean;
   members: { memberId: string; name: string; role: 'lead' | 'member' | 'viewer' }[];
 };
+
+export const issuePath = membershipSchema.extend({
+  key: z.string().regex(/^[A-Z][A-Z0-9]{1,9}$/),
+  number: z
+    .string()
+    .regex(/^(0|[1-9]\d{0,8})$/)
+    .transform(Number),
+});
+const labels = z.array(z.string().trim().min(1).max(32)).max(10);
+export const issueCommand = z.discriminatedUnion('action', [
+  z.strictObject({ action: z.literal('deleteAttachment'), version, attachmentId: id }),
+  z.strictObject({ action: z.literal('create'), fields: createIssueSchema.strict(), labels }),
+  z.strictObject({ action: z.literal('edit'), fields: updateIssueSchema.strict(), labels }),
+  z.strictObject({ action: z.literal('comment'), version, ...editCommentSchema.shape }),
+  z.strictObject({ action: z.literal('status'), version, statusId: id }),
+  z.strictObject({
+    action: z.literal('link'),
+    version,
+    target: id,
+    type: z.enum(['blocks', 'duplicates', 'relates_to']),
+  }),
+  z.strictObject({
+    action: z.literal('attach'),
+    version,
+    name: z
+      .string()
+      .max(140)
+      .regex(/^[\p{L}\p{N} _().-]+$/u),
+    content: z.base64().max(2796204),
+  }),
+]);
+export type IssueCommand = z.infer<typeof issueCommand>;
+type Person = { id: string; name: string };
+type Summary = {
+  id: string;
+  number: number;
+  title: string;
+  type: string;
+  status: { name: string; category: string };
+};
+export type IssuePageData = {
+  projectId: string;
+  editable: boolean;
+  people: Person[];
+  statuses: Person[];
+  options: Summary[];
+  issue:
+    | null
+    | (Summary & {
+        version: number;
+        createdAt: string;
+        updatedAt: string;
+        description: string | null;
+        priority: string;
+        storyPoints: number | null;
+        dueDate: string | null;
+        parentId: string | null;
+        assigneeId: string | null;
+        reporter: { name: string };
+        statusId: string;
+        labels: string[];
+        children: Summary[];
+        links: { type: string; other: Summary }[];
+        attachments: {
+          id: string;
+          canDelete: boolean;
+          fileName: string;
+          sizeBytes: number;
+          mimeType: string;
+        }[];
+        comments: {
+          id: string;
+          createdAt: string;
+          mine: boolean;
+          author: { name: string };
+          body: string;
+          mentions: string[];
+        }[];
+        activities: {
+          id: string;
+          createdAt: string;
+          actor: { name: string };
+          type: string;
+          field: string | null;
+          fromValue: string | null;
+          toValue: string | null;
+        }[];
+      });
+};
+
+export const issueViewerSchema = z.strictObject({ issueId: id, membershipId: id });

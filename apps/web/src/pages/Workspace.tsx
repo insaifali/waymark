@@ -1,3 +1,4 @@
+import { IssueView } from './Issues';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import {
@@ -61,30 +62,35 @@ export function NotFound() {
   );
 }
 
-function Rows({ items }: { items: Issue[] }) {
+function Rows({ items, panel }: { items: Issue[]; panel?: boolean }) {
   return (
     <ul className="space-y-2">
       {items.map((i) => (
-        <li key={i.key} className="flex items-center gap-3 rounded-xl bg-surface p-3 shadow-card">
-          <span
-            aria-hidden
-            className={cn(
-              'w-1 shrink-0 self-stretch rounded-full',
-              i.category === 'done'
-                ? 'bg-green'
-                : i.category === 'in_progress'
-                  ? 'bg-orange'
-                  : 'bg-blue',
-            )}
-          />
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold text-muted">
-              {i.key} · {i.status}
-            </p>
-            <p className="mt-1 break-words font-semibold">{i.title}</p>
-          </div>
-          {i.due && <span className="text-xs text-muted">{date(new Date(i.due))}</span>}
-          {i.assignee && <AvatarStack names={[i.assignee]} />}
+        <li key={i.key}>
+          <Link
+            to={panel ? '?issue=' + i.key : '/issues/' + i.key}
+            className="flex items-center gap-3 rounded-xl bg-surface p-3 shadow-card hover:bg-surface-2"
+          >
+            <span
+              aria-hidden
+              className={cn(
+                'w-1 shrink-0 self-stretch rounded-full',
+                i.category === 'done'
+                  ? 'bg-green'
+                  : i.category === 'in_progress'
+                    ? 'bg-orange'
+                    : 'bg-blue',
+              )}
+            />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-semibold text-muted">
+                {i.key} · {i.status}
+              </p>
+              <p className="mt-1 break-words font-semibold">{i.title}</p>
+            </div>
+            {i.due && <span className="text-xs text-muted">{date(new Date(i.due))}</span>}
+            {i.assignee && <AvatarStack names={[i.assignee]} />}
+          </Link>
         </li>
       ))}
     </ul>
@@ -92,7 +98,7 @@ function Rows({ items }: { items: Issue[] }) {
 }
 
 export function MyWork(data: Data) {
-  const [selected, setSelected] = useState('To do');
+  const [params, setParams] = useSearchParams();
   const all = issues(data);
   const mine = all.filter((i) => i.assigned);
   const tabs = [
@@ -102,9 +108,12 @@ export function MyWork(data: Data) {
     },
     { name: 'In review', items: mine.filter((i) => i.status.toLowerCase() === 'in review') },
     { name: 'Done', items: mine.filter((i) => i.category === 'done') },
-    { name: 'Watching', items: all.filter((i) => i.watching) },
   ];
-  const items = tabs.find((t) => t.name === selected)!.items;
+  const tabKey = (name: string) => name.toLowerCase().replace(' ', '-');
+  const { name: selected, items } =
+    tabs.find((t) => tabKey(t.name) === params.get('tab')) ?? tabs[0]!;
+  const setSelected = (name: string) =>
+    setParams(name === 'To do' ? {} : { tab: tabKey(name) }, { replace: true });
   return (
     <section>
       <h2 className={title}>My work</h2>
@@ -134,11 +143,7 @@ export function MyWork(data: Data) {
       ) : (
         <Empty
           heading={'Nothing in ' + selected.toLowerCase()}
-          detail={
-            selected === 'Watching'
-              ? 'Issues you follow will appear here.'
-              : 'Your recent assignments in this group will appear here.'
-          }
+          detail="Your recent assignments in this group will appear here."
         />
       )}
     </section>
@@ -229,17 +234,18 @@ export function Home({
         {next.length ? (
           <div className="grid gap-4 sm:grid-cols-2">
             {next.map((i) => (
-              <IssueCard
-                key={i.key}
-                issueKey={i.key}
-                title={i.title}
-                summary={i.status + ' · ' + (i.assignee ?? 'Unassigned')}
-                accent={accents[i.type as keyof typeof accents] ?? 'blue'}
-                people={i.assignee ? [i.assignee] : []}
-                watchers={i.watchers}
-                comments={i.comments}
-                attachments={i.attachments}
-              />
+              <Link key={i.key} to={'/issues/' + i.key}>
+                <IssueCard
+                  issueKey={i.key}
+                  title={i.title}
+                  summary={i.status + ' · ' + (i.assignee ?? 'Unassigned')}
+                  accent={accents[i.type as keyof typeof accents] ?? 'blue'}
+                  people={i.assignee ? [i.assignee] : []}
+
+                  comments={i.comments}
+                  attachments={i.attachments}
+                />
+              </Link>
             ))}
           </div>
         ) : (
@@ -301,7 +307,12 @@ export function Chats({ projects }: Data) {
     </section>
   );
 }
-export function ProjectPage({ projects, manage }: Data & { manage: boolean }) {
+export function ProjectPage({
+  projects,
+  manage,
+  membershipId,
+  create,
+}: Data & { manage: boolean; membershipId: string; create: boolean }) {
   const { key, view } = useParams();
   const p = projects.find((item) => item.key === key);
   if (!p || !['board', 'backlog', 'chat'].includes(view ?? '') || (view === 'chat' && !p.chat))
@@ -325,13 +336,18 @@ export function ProjectPage({ projects, manage }: Data & { manage: boolean }) {
       ) : (
         <>
           <SprintHeader project={p} manage={manage} />
-          <h2 className={title}>Recent issues</h2>
-          <p className="text-sm text-muted">
-            Read-only preview · {view === 'board' ? 'Board columns' : 'Backlog ordering'} will be
-            available in a later update.
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className={title}>Recent issues</h2>
+            {create && (
+              <Link className={buttonVariants()} to="?issue=new">
+                <Plus size={17} />
+                Add issue
+              </Link>
+            )}
+          </div>
+          <IssueView project={p.key} membershipId={membershipId} />
           {p.issues.length ? (
-            <Rows items={p.issues} />
+            <Rows items={p.issues} panel />
           ) : (
             <Empty heading="No issues yet" detail="New issues will appear here." />
           )}

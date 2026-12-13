@@ -40,7 +40,7 @@ interface Navigation {
   create: boolean;
   onNavigate?: () => void;
 }
-function ProjectBranch({
+function ProjectLink({
   project,
   onNavigate,
 }: {
@@ -49,44 +49,19 @@ function ProjectBranch({
 }) {
   const base = '/projects/' + project.key + '/';
   const active = useLocation().pathname.startsWith(base);
-  const [expanded, setExpanded] = useState(active);
   return (
     <li>
-      <Button
-        variant="ghost"
-        className={cn('w-full gap-3 px-3', active && 'text-primary')}
-        aria-expanded={expanded}
-        onClick={() => setExpanded(!expanded)}
+      <NavLink
+        to={base + 'board'}
+        onClick={onNavigate}
+        className={cn(
+          'flex min-h-11 items-center gap-3 rounded-xl px-3 font-semibold',
+          active ? 'bg-primary-soft text-primary' : 'hover:bg-surface-2',
+        )}
       >
         <FolderKanban size={17} className="shrink-0 text-sky-ink" aria-hidden />
-        <span className="flex-1 truncate text-left">{project.name}</span>
-        <ChevronDown
-          size={16}
-          className={cn('shrink-0 text-muted', !expanded && '-rotate-90')}
-          aria-hidden
-        />
-      </Button>
-      {expanded && (
-        <ul className="ml-5 border-l border-border pl-3">
-          {['Board', 'Backlog', ...(project.chat ? ['Chat'] : []), 'Settings'].map((label, i) => (
-            <li key={label}>
-              <NavLink
-                onClick={onNavigate}
-                to={base + label.toLowerCase()}
-                className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-muted hover:bg-surface-2 aria-[current=page]:bg-primary-soft aria-[current=page]:font-bold aria-[current=page]:text-primary"
-              >
-                <span
-                  className={cn(
-                    'size-2 rounded-full',
-                    label === 'Settings' ? 'bg-orange' : ['bg-pink', 'bg-blue', 'bg-green'][i],
-                  )}
-                />
-                {label}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
-      )}
+        <span className="truncate">{project.name}</span>
+      </NavLink>
     </li>
   );
 }
@@ -194,7 +169,7 @@ function Sidebar({ onNavigate, manageMail, projects, create }: Navigation) {
             {projects.length ? (
               <ul>
                 {projects.map((project) => (
-                  <ProjectBranch project={project} key={project.key} onNavigate={onNavigate} />
+                  <ProjectLink project={project} key={project.key} onNavigate={onNavigate} />
                 ))}
               </ul>
             ) : (
@@ -409,7 +384,10 @@ export function AppShell({
         <main
           key={pathname}
           id="main"
-          className="relative min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-none p-4 [overflow-wrap:anywhere] md:p-6"
+          className={cn(
+            'relative min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-none [overflow-wrap:anywhere]',
+            !pathname.startsWith('/issues/') && 'p-4 md:p-6',
+          )}
         >
           {children}
           {rail && (

@@ -8,3 +8,4 @@ export * from './mailRouting';
 export * from './chat';
 export * from './password';
 export * from './company';
+export * from './issues';

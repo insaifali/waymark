@@ -1,0 +1,477 @@
+import { Router, type Request } from 'express';
+import { randomBytes, randomUUID, createHmac, timingSafeEqual } from 'node:crypto';
+import { mkdir, writeFile, unlink, rename } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { z } from 'zod';
+import { scoped, getPrisma, Prisma } from '@waymark/db';
+import {
+  canInProject,
+  canRemoveAttachment,
+  canTransition,
+  rankBetween,
+  validParent,
+  mentions,
+  attachmentType,
+  formatIssueKey,
+} from '@waymark/core';
+import { issuePath, issueCommand } from '@waymark/shared';
+import { requireOrg } from '../middleware/auth';
+import { badRequest, forbidden, conflict, notFound } from '../lib/errors';
+
+import { logger } from '../lib/logger';
+export const issues = Router();
+issues.use(requireOrg('issue.read'));
+const path = '/:membershipId/:key/:number';
+const folder = join(homedir(), '.waymark', 'attachments');
+const secret = randomBytes(32);
+const summary = {
+  id: true,
+  number: true,
+  title: true,
+  type: true,
+  status: { select: { name: true, category: true } },
+} as const;
+const person = { select: { name: true } } as const;
+const chronological = { createdAt: 'asc' } as const;
+function parse<T>(schema: z.ZodType<T>, value: unknown) {
+  const result = schema.safeParse(value);
+  if (!result.success) throw badRequest();
+  return result.data;
+}
+async function context(db: Pick<ReturnType<typeof getPrisma>, 'member' | 'project'>, req: Request) {
+  const { membershipId, key, number } = parse(issuePath, req.params);
+  const org = req.auth!.orgId!,
+    userId = req.auth!.userId;
+  const actor = await db.member.findFirstOrThrow({
+    where: scoped(org, { userId, id: membershipId }),
+  });
+  const project = await db.project.findFirstOrThrow({
+    where: scoped(org, { key, archivedAt: null }),
+    select: {
+      id: true,
+      members: {
+        where: scoped(org, { user: { deletedAt: null, memberships: { some: scoped(org, {}) } } }),
+        select: { role: true, user: { select: { id: true, name: true } } },
+      },
+    },
+  });
+  const me = project.members.find((m) => m.user.id === userId);
+  const permitted = (action: Parameters<typeof canInProject>[2]) =>
+    canInProject(actor.role, !!me, action) && (action === 'issue.read' || me?.role !== 'viewer');
+  if (!permitted('issue.read')) throw notFound();
+  const projectId = project.id;
+  return {
+    org,
+    userId,
+    role: actor.role,
+    key,
+    projectId,
+    number,
+    where: scoped(org, { projectId, number }),
+    people: project.members.map((m) => m.user),
+    canDeleteFile: (uploaderId: string) =>
+      canRemoveAttachment(
+        permitted('issue.update'),
+        userId === uploaderId,
+        permitted('project.update'),
+      ),
+    permitted,
+  };
+}
+issues.get(path, async (req, res) => {
+  const db = getPrisma();
+  const { org, userId, projectId, number, where, people, permitted, canDeleteFile } = await context(
+    db,
+    req,
+  );
+  const options = await db.issue.findMany({
+    where: scoped(org, { projectId }),
+    select: summary,
+    orderBy: { number: 'desc' },
+  });
+  const statuses = await db.workflowStatus.findMany({
+    where: scoped(org, { workflow: scoped(org, { projectId }) }),
+    select: { id: true, name: true },
+    orderBy: { position: 'asc' },
+  });
+  const base = { projectId, people, options, statuses, editable: permitted('issue.update') };
+  if (!number) {
+    res.json({ ...base, issue: null });
+    return;
+  }
+  const { linksFrom, linksTo, labels, comments, attachments, ...issue } =
+    await db.issue.findFirstOrThrow({
+      where,
+      select: {
+        ...summary,
+        createdAt: true,
+        updatedAt: true,
+        description: true,
+        priority: true,
+        version: true,
+        assigneeId: true,
+        statusId: true,
+        storyPoints: true,
+        parentId: true,
+        dueDate: true,
+        reporter: person,
+        children: { where: scoped(org, { projectId }), select: summary, orderBy: chronological },
+        linksFrom: {
+          where: scoped(org, { toIssue: scoped(org, { projectId }) }),
+          select: { type: true, toIssue: { select: summary } },
+        },
+        linksTo: {
+          where: scoped(org, { fromIssue: scoped(org, { projectId }) }),
+          select: { type: true, fromIssue: { select: summary } },
+        },
+        labels: {
+          where: { label: scoped(org, {}) },
+          select: { label: { select: { name: true } } },
+        },
+        attachments: {
+          where: scoped(org, {}),
+          select: { id: true, uploaderId: true, fileName: true, mimeType: true, sizeBytes: true },
+          orderBy: chronological,
+        },
+        comments: {
+          where: scoped(org, {}),
+          select: { id: true, authorId: true, author: person, body: true, createdAt: true },
+          orderBy: chronological,
+        },
+        activities: {
+          where: scoped(org, {}),
+          select: {
+            id: true,
+            actor: person,
+            type: true,
+            field: true,
+            fromValue: true,
+            toValue: true,
+            createdAt: true,
+          },
+          orderBy: { createdAt: 'desc' },
+        },
+      },
+    });
+  res.json({
+    ...base,
+    issue: {
+      ...issue,
+      attachments: attachments.map(({ uploaderId, ...file }) => ({
+        ...file,
+        canDelete: canDeleteFile(uploaderId),
+      })),
+      labels: labels.map((l) => l.label.name),
+      comments: comments.map(({ authorId, ...c }) => ({
+        ...c,
+        mine: authorId === userId,
+        mentions: mentions(c.body, people),
+      })),
+      links: [
+        ...linksFrom.map((l) => ({ type: l.type.replace('_', ' '), other: l.toIssue })),
+        ...linksTo.map((l) => ({
+          type: { blocks: 'blocked by', duplicates: 'duplicated by', relates_to: 'relates to' }[
+            l.type
+          ],
+          other: l.fromIssue,
+        })),
+      ],
+    },
+  });
+});
+
+// Only a signed, short-lived request from the same account can retrieve the bytes.
+issues.get(path + '/file', async (req, res) => {
+  const { org, userId, where } = await context(getPrisma(), req);
+  const { id, expires, signature } = parse(
+    z.strictObject({
+      id: z.string().regex(/^[a-z0-9_-]{1,64}$/i),
+      expires: z
+        .string()
+        .regex(/^\d{13}$/)
+        .optional(),
+      signature: z
+        .string()
+        .regex(/^[a-f0-9]{64}$/)
+        .optional(),
+    }),
+    req.query,
+  );
+  const file = await getPrisma().attachment.findFirstOrThrow({
+    where: scoped(org, { id, issue: where }),
+  });
+  const until = expires ?? String(Date.now() + 60000);
+  const mac = createHmac('sha256', secret)
+    .update(JSON.stringify([org, userId, id, until]))
+    .digest();
+  if (!expires && !signature) {
+    res.json({
+      url:
+        req.baseUrl +
+        req.path +
+        '?id=' +
+        id +
+        '&expires=' +
+        until +
+        '&signature=' +
+        mac.toString('hex'),
+    });
+    return;
+  }
+  if (
+    !expires ||
+    !signature ||
+    Number(until) <= Date.now() ||
+    !timingSafeEqual(mac, Buffer.from(signature, 'hex')) ||
+    !z.uuid().safeParse(file.storageKey).success
+  )
+    throw notFound();
+  res
+    .attachment(file.fileName)
+    .type(file.mimeType)
+    .sendFile(join(folder, file.storageKey), { dotfiles: 'allow', cacheControl: false });
+});
+
+issues.post(path, async (req, res) => {
+  const cmd = parse(issueCommand, req.body);
+  let removed: { original: string; staged: string } | undefined;
+  let pending: string | undefined;
+  try {
+    const result = await getPrisma().$transaction(async (tx) => {
+      const { org, key, number, projectId, where, userId, role, people, permitted, canDeleteFile } =
+        await context(tx, req);
+      const action =
+        cmd.action === 'create'
+          ? 'issue.create'
+          : cmd.action === 'comment'
+            ? 'comment.create'
+            : cmd.action === 'status'
+              ? 'issue.move'
+              : 'issue.update';
+      if (!permitted(action)) throw forbidden();
+      const scope = scoped(org, { projectId });
+      const audit = (
+        issueId: string,
+        type: string,
+        field?: string,
+        fromValue?: string,
+        toValue?: string,
+      ) =>
+        tx.activity.create({
+          data: scoped(org, { issueId, actorId: userId, type, field, fromValue, toValue }),
+        });
+      if (cmd.action === 'create' || cmd.action === 'edit') {
+        if (cmd.fields.assigneeId && !people.some((p) => p.id === cmd.fields.assigneeId))
+          throw notFound();
+      }
+      async function setLabels(issueId: string, names: string[]) {
+        const rows = [];
+        for (const name of [...new Set(names)].sort()) {
+          const label = await tx.label.upsert({
+            where: scoped(org, { organizationId_name: { organizationId: org, name } }),
+            create: scoped(org, { name }),
+            update: {},
+          });
+          rows.push({ labelId: label.id });
+        }
+        await tx.issue.update({
+          where: scoped(org, { id: issueId }),
+          data: { labels: { deleteMany: {}, create: rows } },
+        });
+      }
+      if (cmd.action === 'create') {
+        const { fields } = cmd;
+        if (number || fields.projectId !== projectId) throw notFound();
+        const project = await tx.project.update({
+          where: scoped(org, { id: projectId, archivedAt: null }),
+          data: { nextIssueNumber: { increment: 1 } },
+        });
+        const parent = fields.parentId
+          ? await tx.issue.findFirstOrThrow({ where: { ...scope, id: fields.parentId } })
+          : null;
+        if (!validParent(fields.type, parent?.type, false))
+          throw badRequest('Choose a parent issue for a subtask.');
+        const status = await tx.workflowStatus.findFirstOrThrow({
+          where: scoped(org, { workflow: scope, category: 'todo' as const }),
+          orderBy: { position: 'asc' },
+        });
+        const last = await tx.issue.findFirst({
+          where: { ...scope, statusId: status.id },
+          orderBy: { rank: 'desc' },
+        });
+        const created = await tx.issue.create({
+          data: scoped(org, {
+            ...fields,
+            projectId,
+            number: project.nextIssueNumber - 1,
+            reporterId: userId,
+            dueDate: fields.dueDate ? new Date(fields.dueDate) : null,
+            statusId: status.id,
+            rank: rankBetween(last?.rank ?? null, null),
+          }),
+        });
+        if (cmd.labels.length) await setLabels(created.id, cmd.labels);
+        await audit(created.id, 'Issue created');
+        return { key: formatIssueKey(key, created.number) };
+      }
+      const current = await tx.issue.findFirstOrThrow({
+        where,
+        include: { status: true, labels: { include: { label: true } } },
+      });
+      const issueId = current.id;
+      const version = cmd.action === 'edit' ? cmd.fields.version : cmd.version;
+      const changed = await tx.issue.updateMany({
+        where: { ...where, id: issueId, version, project: scoped(org, { archivedAt: null }) },
+        data: { version: { increment: 1 } },
+      });
+      if (!changed.count) throw conflict();
+      const unique = scoped(org, { id: issueId });
+      switch (cmd.action) {
+        case 'edit': {
+          const { dueDate, ...fields } = cmd.fields;
+          const parentId = fields.parentId === undefined ? current.parentId : fields.parentId;
+          const parent = parentId
+            ? await tx.issue.findFirstOrThrow({ where: { ...scope, id: parentId } })
+            : null;
+          if (
+            parentId === issueId ||
+            !validParent(
+              fields.type ?? current.type,
+              parent?.type,
+              !!(await tx.issue.count({ where: { ...scope, parentId: issueId } })),
+            )
+          )
+            throw badRequest('Check the subtask and parent selection.');
+          const updated = await tx.issue.update({
+            where: unique,
+            data: { ...fields, version: undefined, dueDate: dueDate ? new Date(dueDate) : dueDate },
+          });
+          await setLabels(issueId, cmd.labels);
+          const changes = Object.keys(cmd.fields).filter(
+            (k) =>
+              k !== 'version' &&
+              String(current[k as keyof typeof current]) !==
+                String(updated[k as keyof typeof updated]),
+          );
+          if (
+            current.labels
+              .map((l) => l.label.name)
+              .sort()
+              .join(',') !== [...cmd.labels].sort().join(',')
+          )
+            changes.push('labels');
+          await audit(issueId, 'Issue edited', changes.join(', '));
+          break;
+        }
+        case 'comment': {
+          await tx.comment.create({
+            data: scoped(org, { issueId, authorId: userId, body: cmd.body }),
+          });
+          await audit(issueId, 'Comment added');
+          break;
+        }
+        case 'status': {
+          const { workflowId } = current.status;
+          const next = await tx.workflowStatus.findFirstOrThrow({
+            where: scoped(org, { workflowId, id: cmd.statusId }),
+          });
+          const transitions = await tx.workflowTransition.findMany({
+            where: scoped(org, { workflowId }),
+          });
+          const allowed = canTransition({
+            transitions,
+            fromStatusId: current.statusId,
+            toStatusId: next.id,
+            actor: { userId, orgRole: role },
+            issue: current,
+          });
+          if (!allowed.ok) throw forbidden(allowed.reason);
+          const last = await tx.issue.findFirst({
+            where: { ...scope, statusId: next.id },
+            orderBy: { rank: 'desc' },
+          });
+          await tx.issue.update({
+            where: unique,
+            data: {
+              statusId: next.id,
+              rank: rankBetween(last?.rank ?? null, null),
+              resolvedAt: next.category === 'done' ? new Date() : null,
+            },
+          });
+          await audit(issueId, 'Status changed', 'status', current.status.name, next.name);
+          break;
+        }
+        case 'link': {
+          if (cmd.target === issueId) throw badRequest();
+          const target = await tx.issue.findFirstOrThrow({ where: { ...scope, id: cmd.target } });
+          await tx.issueLink.create({
+            data: scoped(org, { fromIssueId: issueId, toIssueId: target.id, type: cmd.type }),
+          });
+          await audit(
+            issueId,
+            'Issue linked',
+            cmd.type,
+            undefined,
+            formatIssueKey(key, target.number),
+          );
+          break;
+        }
+        case 'deleteAttachment': {
+          const filter = scoped(org, { id: cmd.attachmentId, issueId });
+          const file = await tx.attachment.findFirstOrThrow({ where: filter });
+          if (!canDeleteFile(file.uploaderId)) throw forbidden();
+          if (!z.uuid().safeParse(file.storageKey).success) throw notFound();
+          await tx.attachment.delete({ where: filter });
+          await audit(issueId, 'Attachment deleted', file.fileName);
+          // Keep the bytes recoverable until the database commits.
+          const original = join(folder, file.storageKey);
+          const staged = join(folder, randomUUID() + '.deleted');
+          try {
+            await rename(original, staged);
+            removed = { original, staged };
+          } catch (error) {
+            if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+          }
+          break;
+        }
+        case 'attach': {
+          const bytes = Buffer.from(cmd.content, 'base64');
+          const mimeType = attachmentType(cmd.name, [...bytes.subarray(0, 8)]);
+          if (!mimeType || bytes.length > 2097152)
+            throw badRequest('Choose a PNG, JPEG or PDF up to 2 MB.');
+          const storageKey = randomUUID();
+          await mkdir(folder, { recursive: true, mode: 0o700 });
+          const location = join(folder, storageKey);
+          await writeFile(location, bytes, { flag: 'wx', mode: 0o600 });
+          pending = location;
+          await tx.attachment.create({
+            data: scoped(org, {
+              issueId,
+              uploaderId: userId,
+              fileName: cmd.name,
+              mimeType,
+              sizeBytes: bytes.length,
+              storageKey,
+            }),
+          });
+          await audit(issueId, 'File attached', cmd.name);
+          break;
+        }
+      }
+      return { key: formatIssueKey(key, number) };
+    });
+    if (removed) {
+      const { staged } = removed;
+      removed = undefined;
+      await unlink(staged).catch(() => logger.error('Attachment cleanup failed'));
+    }
+    res.json(result);
+  } catch (error) {
+    if (removed) await rename(removed.staged, removed.original);
+    if (pending) await unlink(pending).catch(() => undefined);
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
+      throw conflict('That item already exists.');
+    throw error;
+  }
+});

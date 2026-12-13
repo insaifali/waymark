@@ -1,10 +1,11 @@
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
-import { ShieldCheck, UserMinus, X } from 'lucide-react';
+import { type LucideIcon, ShieldCheck, UserMinus, X } from 'lucide-react';
 
 interface ConfirmDialogProps {
   title: string;
   children: ReactNode;
   action: string;
+  icon?: LucideIcon;
   destructive?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
@@ -15,13 +16,14 @@ export function ConfirmDialog({
   children,
   action,
   destructive = false,
+  icon: Icon = destructive ? UserMinus : ShieldCheck,
   onCancel,
   onConfirm,
 }: ConfirmDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const descriptionId = useId();
-  const Icon = destructive ? UserMinus : ShieldCheck;
+
   useLayoutEffect(() => {
     const dialog = ref.current!;
     dialog.showModal();

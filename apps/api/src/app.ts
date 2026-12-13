@@ -1,3 +1,4 @@
+import { issues } from './routes/issues';
 import { projects } from './routes/projects';
 import { workspace } from './routes/workspace';
 import { inviteRoutes } from './routes/invites';
@@ -45,7 +46,10 @@ export function createApp({ webOrigin, checkDb, auth, mail }: AppOptions) {
 
   // Only our web app may call the API with cookies.
   app.use(cors({ origin: (origin, cb) => cb(null, origin === webOrigin), credentials: true }));
-  app.use(express.json({ limit: '100kb' }));
+  const json = express.json({ limit: '100kb' });
+  app.use((req, res, next) =>
+    req.path.startsWith('/api/issues/') ? next() : json(req, res, next),
+  );
   app.use(
     pinoHttp({
       logger,
@@ -71,6 +75,7 @@ export function createApp({ webOrigin, checkDb, auth, mail }: AppOptions) {
     app.use('/api', companies);
     app.use('/api/workspace', workspace);
     app.use('/api/projects', projects);
+    app.use('/api/issues', express.json({ limit: '3mb' }), issues);
     app.use('/api/invites', inviteRoutes(auth.invitations));
     if (mail) app.use('/api/mail', mailRoutes(mail));
     app.get('/api/session', (req, res) => res.json(req.auth));

@@ -33,6 +33,7 @@ export type Ack<T = unknown> = { ok: true; data: T } | { ok: false; error: strin
 
 /** server → client */
 export interface ServerToClientEvents {
+  'issue.viewers': (names: string[]) => void;
   'issue.created': (p: { issueId: string; version: number }) => void;
   'issue.updated': (p: { issueId: string; version: number; fields: string[] }) => void;
   'issue.moved': (p: IssueMovedPayload) => void;
