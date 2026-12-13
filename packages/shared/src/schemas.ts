@@ -1,6 +1,13 @@
 import { z } from 'zod';
 
-const id = z.string().min(1).max(64);
+const id = z
+  .string()
+  .max(64)
+  .regex(/^[a-zA-Z0-9_-]+$/);
+const integerInput = z
+  .union([z.number(), z.string().regex(/^\d+$/)])
+  .transform(Number)
+  .pipe(z.int());
 const email = z.email().max(254);
 /** No CR/LF in anything that ends up in an email header (prevents header injection). */
 const headerSafe = (max: number) =>
@@ -10,6 +17,26 @@ const headerSafe = (max: number) =>
     .min(1)
     .max(max)
     .refine((v) => !/[\r\n]/.test(v), 'Line breaks are not allowed.');
+
+// Accounts and company onboarding
+const password = z.string().min(8).max(128);
+export const signUpSchema = z.object({ name: headerSafe(100), email, password });
+export const signInSchema = z.object({ email, password: z.string().min(1).max(128) });
+export const forgotPasswordSchema = z.object({ email });
+export const resetPasswordSchema = z.object({
+  token: z.string().trim().min(1).max(2048),
+  newPassword: password,
+});
+export const createCompanySchema = z.object({
+  name: headerSafe(100),
+  slug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(2)
+    .max(63)
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use letters, numbers and single hyphens.'),
+});
 
 // ───────── Company mail settings ─────────
 export const mailProviderSchema = z.enum(['SMTP', 'GOOGLE_OAUTH2', 'MICROSOFT_OAUTH2']);
@@ -25,13 +52,10 @@ export const mailConfigInputSchema = z
       .min(3)
       .max(253)
       .regex(/^[a-z0-9.-]+$/, 'Enter a host name like smtp.yourcompany.com'),
-    port: z.coerce
-      .number()
-      .int()
-      .refine(
-        (p) => (MAIL_PORTS as readonly number[]).includes(p),
-        'Use port 465, 587, 25 or 2525.',
-      ),
+    port: integerInput.refine(
+      (p) => (MAIL_PORTS as readonly number[]).includes(p),
+      'Use port 465, 587, 25 or 2525.',
+    ),
     secureMode: z.enum(['TLS', 'STARTTLS']),
     username: headerSafe(254),
     /** Empty/undefined = keep the saved secret. Never sent back to the browser. */
@@ -76,38 +100,88 @@ export const createProjectSchema = z.object({
 export const issueTypeSchema = z.enum(['epic', 'story', 'task', 'bug', 'subtask']);
 export const prioritySchema = z.enum(['lowest', 'low', 'medium', 'high', 'highest']);
 
-export const createIssueSchema = z.object({
-  projectId: id,
-  type: issueTypeSchema.default('task'),
+const issueFields = z.object({
+  type: issueTypeSchema,
   title: z.string().trim().min(1).max(200),
   description: z.string().max(20000).optional(),
-  priority: prioritySchema.default('medium'),
+  priority: prioritySchema,
   assigneeId: id.nullable().optional(),
   storyPoints: z.number().int().min(0).max(100).nullable().optional(),
   dueDate: z.iso.date().nullable().optional(),
   parentId: id.nullable().optional(),
 });
 
-/** Moving a card: the client sends neighbours, NEVER a rank. The server computes the rank. */
-export const moveIssueSchema = z.object({
-  toStatusId: id,
-  beforeId: id.nullable(),
-  afterId: id.nullable(),
-  version: z.number().int().min(1),
-  sprintId: id.nullable().optional(),
+export const createIssueSchema = issueFields.extend({
+  projectId: id,
+  type: issueTypeSchema.default('task'),
+  priority: prioritySchema.default('medium'),
 });
+const version = z.number().int().min(1).max(2147483647);
+export const updateIssueSchema = issueFields
+  .partial()
+  .extend({ version })
+  .refine(
+    (value) =>
+      Object.entries(value).some(([key, field]) => key !== 'version' && field !== undefined),
+    'Change at least one issue field.',
+  );
+
+/** Moving a card: the client sends neighbours, NEVER a rank. The server computes the rank. */
+export const moveIssueSchema = z
+  .object({
+    toStatusId: id,
+    beforeId: id.nullable(),
+    afterId: id.nullable(),
+    version,
+    sprintId: id.nullable().optional(),
+  })
+  .refine((v) => v.beforeId === null || v.beforeId !== v.afterId, {
+    path: ['afterId'],
+    message: 'Choose different neighbours.',
+  });
+
+const bodyText = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .refine((value) => /[^\s\p{Cc}]/u.test(value), 'Enter a message.');
+export const editCommentSchema = z.object({
+  body: bodyText(10000).transform((value) => value.trim()),
+});
+export const createCommentSchema = editCommentSchema.extend({ issueId: id });
+
+const dates = { startDate: z.iso.date(), endDate: z.iso.date() };
+const orderedDates = ({ startDate, endDate }: { startDate?: string; endDate?: string }) =>
+  startDate === undefined ? endDate === undefined : endDate !== undefined && startDate <= endDate;
+const dateError = {
+  path: ['endDate'],
+  message: 'Provide both dates with the end on or after the start.',
+};
+export const createSprintSchema = z
+  .object({
+    projectId: id,
+    name: headerSafe(100),
+    goal: z.string().trim().max(2000).optional(),
+    startDate: dates.startDate.optional(),
+    endDate: dates.endDate.optional(),
+  })
+  .refine(orderedDates, dateError);
+export const startSprintSchema = z.object(dates).refine(orderedDates, dateError);
+// null sends unfinished work back to the backlog.
+export const completeSprintSchema = z.object({ destinationSprintId: id.nullable() });
 
 // ───────── Chat ─────────
-export const chatSendSchema = z.object({
+export const chatEditSchema = z.object({ body: bodyText(4000) });
+export const chatSearchSchema = z.object({ query: z.string().trim().min(1).max(200) });
+export const chatSendSchema = chatEditSchema.extend({
   channelId: id,
-  body: z.string().min(1).max(4000),
   replyToId: id.nullable().optional(),
   clientMessageId: z.uuid(),
 });
 export const chatReceiptSchema = z.object({ channelId: id, messageId: id });
 export const chatHistoryQuerySchema = z.object({
   before: id.optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(50),
+  limit: integerInput.pipe(z.number().min(1).max(100)).default(50),
 });
 
 // ───────── Invites ─────────

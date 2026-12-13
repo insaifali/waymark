@@ -7,7 +7,6 @@ const goodMail = {
   port: 587,
   secureMode: 'STARTTLS',
   username: 'projects@lankatrails.lk',
-  secret: 'app-password',
   fromName: 'Lanka Trails Projects',
   fromAddress: 'projects@lankatrails.lk',
 };
@@ -64,4 +63,13 @@ describe('chatSendSchema', () => {
       }).success,
     ).toBe(false);
   });
+});
+
+it('accepts form port strings but rejects arrays and non-decimal values', () => {
+  expect(mailConfigInputSchema.parse({ ...goodMail, port: '587', replyTo: '' })).toMatchObject({
+    port: 587,
+    replyTo: undefined,
+  });
+  for (const port of [[587], '0x24b', true])
+    expect(mailConfigInputSchema.safeParse({ ...goodMail, port }).success).toBe(false);
 });
