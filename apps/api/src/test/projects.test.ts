@@ -81,6 +81,64 @@ it('creates the full project atomically and keeps team and chat access scoped an
     expect(
       await db.chatMember.count({ where: scoped(orgId, { channelId: channel.id, userId }) }),
     ).toBe(1);
+    const reports = '/api/workspace/' + actor.id + '/reports/';
+    await client.get(reports + id).expect(401);
+    await client
+      .get(reports + b.ids.project)
+      .set(headers)
+      .expect(404);
+    await client
+      .get(reports + a.ids.project)
+      .set(headers)
+      .expect(404);
+    const stats = (
+      await client
+        .get(reports + id)
+        .set(headers)
+        .expect(200)
+    ).body;
+    expect(stats.flow).toHaveLength(14);
+    expect(stats.sprints).toEqual([]);
+    const sprint = await db.sprint.create({
+      data: {
+        ...where,
+        name: 'First',
+        state: 'completed',
+        startDate: new Date('2026-10-01'),
+        endDate: new Date('2026-10-03'),
+        completedAt: new Date('2026-10-03'),
+        committedPoints: 8,
+      },
+    });
+    await db.issue.createMany({
+      data: Array.from({ length: 26 }, (_, i) => ({
+        ...where,
+        number: i + 1,
+        rank: String(i),
+        title: 'Ticket ' + i,
+        reporterId: userId,
+        statusId: (i ? statuses[0] : statuses.find((s) => s.category === 'done'))!.id,
+        ...(i ? {} : { storyPoints: 5, sprintId: sprint.id, resolvedAt: new Date('2026-10-02') }),
+      })),
+    });
+    const detailed = (
+      await client
+        .get(reports + id)
+        .set(headers)
+        .expect(200)
+    ).body;
+    expect(detailed.velocity).toBe(5);
+    expect(detailed.sprints[0].burn.map((r: { remaining: number }) => r.remaining)).toEqual([
+      8, 3, 3,
+    ]);
+    expect(detailed.flow.at(-1)).toMatchObject({ done: 1, todo: 25 });
+    const dashboard = (
+      await client
+        .get('/api/workspace/' + actor.id + '?full=1')
+        .set(headers)
+        .expect(200)
+    ).body;
+    expect(dashboard[0].issues).toHaveLength(26);
     const url = base + '/' + id;
     const bad = base + '/' + b.ids.project;
     const team = url + '/members';

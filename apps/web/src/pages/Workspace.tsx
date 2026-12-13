@@ -1,3 +1,6 @@
+import { Select } from '../components/Select';
+import { Reports, Export } from './Reports';
+import { upNext } from '@waymark/core';
 import { ProjectChat } from './ProjectChat';
 import { useProjectLive } from '../lib/live';
 import { Board } from './Board';
@@ -35,7 +38,8 @@ type Data = { projects: Project[] };
 const title = 'text-xl font-bold';
 const link = 'inline-flex min-h-11 items-center gap-1 font-bold text-primary hover:underline';
 const board = (p: Project) => '/projects/' + p.key + '/board';
-const issues = ({ projects }: Data) => projects.flatMap((p) => p.issues);
+const issues = ({ projects }: Data) =>
+  projects.flatMap((p) => p.issues).sort((a, b) => b.updated.localeCompare(a.updated));
 const date = (day: Date) => day.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 const shift = (day: Date, n: number) =>
   new Date(day.getFullYear(), day.getMonth(), day.getDate() + n);
@@ -137,6 +141,7 @@ export function MyWork(data: Data) {
     },
     { name: 'In review', items: mine.filter((i) => i.status.toLowerCase() === 'in review') },
     { name: 'Done', items: mine.filter((i) => i.category === 'done') },
+    { name: 'Watching', items: all.filter((i) => i.watching) },
   ];
   const tabKey = (name: string) => name.toLowerCase().replace(' ', '-');
   const { name: selected, items } =
@@ -172,7 +177,7 @@ export function MyWork(data: Data) {
       ) : (
         <Empty
           heading={'Nothing in ' + selected.toLowerCase()}
-          detail="Your recent assignments in this group will appear here."
+          detail="Issues in this group will appear here."
         />
       )}
     </section>
@@ -224,9 +229,8 @@ export function Home({
   company,
 }: Data & { manage: boolean; create: boolean; company: string }) {
   const current = projects.find((p) => p.sprint) ?? projects[0];
-  const next = issues({ projects })
-    .filter((i) => i.category !== 'done')
-    .slice(0, 2);
+  const all = issues({ projects });
+  const next = upNext(all);
   return (
     <div className="workspace-page space-y-8">
       <section>
@@ -267,10 +271,17 @@ export function Home({
                 <IssueCard
                   issueKey={i.key}
                   title={i.title}
-                  summary={i.status + ' · ' + (i.assignee ?? 'Unassigned')}
+                  summary={[
+                    i.status,
+                    i.assignee ?? 'Unassigned',
+                    i.due && 'Due ' + date(new Date(i.due)),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                   accent={accents[i.type as keyof typeof accents] ?? 'blue'}
                   people={i.assignee ? [i.assignee] : []}
 
+                  watchers={i.watchers}
                   comments={i.comments}
                   attachments={i.attachments}
                 />
@@ -284,6 +295,17 @@ export function Home({
           />
         )}
       </section>
+      {!!all.length && (
+        <section>
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className={title}>Recently updated</h2>
+            <Link to="/search" className={link}>
+              All issues <ArrowRight size={16} />
+            </Link>
+          </div>
+          <Rows items={all.slice(0, 5)} />
+        </section>
+      )}
       {!!projects.length && (
         <section>
           <h2 className={cn(title, 'mb-4')}>Projects</h2>
@@ -455,7 +477,11 @@ export function ProjectPage({
   const { key, view } = useParams();
   const [list, setList] = useState(false);
   const p = projects.find((item) => item.key === key);
-  if (!p || !['board', 'backlog', 'chat'].includes(view ?? '') || (view === 'chat' && !p.chat))
+  if (
+    !p ||
+    !['board', 'backlog', 'chat', 'reports'].includes(view ?? '') ||
+    (view === 'chat' && !p.chat)
+  )
     return <NotFound />;
   if (view === 'chat' && p.channelId)
     return (
@@ -493,7 +519,7 @@ export function ProjectPage({
         )}
       </div>
       <div className="flex flex-wrap gap-2">
-        {['board', 'backlog', ...(p.chat ? ['chat'] : []), 'settings'].map((tab) => (
+        {['board', 'backlog', ...(p.chat ? ['chat'] : []), 'reports', 'settings'].map((tab) => (
           <Link
             key={tab}
             className={cn(buttonVariants(tab === view ? 'default' : 'ghost'), 'capitalize')}
@@ -508,7 +534,9 @@ export function ProjectPage({
           </Link>
         ))}
       </div>
-      {view === 'chat' ? (
+      {view === 'reports' ? (
+        <Reports key={p.id} project={p} membershipId={membershipId} />
+      ) : view === 'chat' ? (
         <NotFound />
       ) : (
         <>
@@ -549,26 +577,117 @@ export function QuickFind({ projects }: Data) {
   const [params, setParams] = useSearchParams();
   const query = params.get('q') ?? '';
   const term = query.trim().toLowerCase();
-  const matches = projects.filter((p) => (p.key + ' ' + p.name).toLowerCase().includes(term));
-  const items = issues({ projects }).filter((i) =>
-    (i.key + ' ' + i.title).toLowerCase().includes(term),
+  const project = params.get('project') ?? '';
+  const pool = projects.filter((p) => !project || p.key === project);
+  const all = issues({ projects: pool });
+  const filters = [
+    ['project', 'Project', projects.map((p) => p.key)],
+    ['status', 'Status', Array.from(new Set(all.map((i) => i.status))).sort()],
+    ['type', 'Issue type', Array.from(new Set(all.map((i) => i.type))).sort()],
+    ['priority', 'Priority', ['highest', 'high', 'medium', 'low', 'lowest']],
+    ['owner', 'Assignment', ['Assigned to me', 'Unassigned', 'Watching']],
+  ] as const;
+  const filtered = filters.some(([k]) => params.get(k));
+  const matches =
+    term && !filtered
+      ? projects.filter((p) => (p.key + ' ' + p.name).toLowerCase().includes(term))
+      : [];
+  const items = all.filter(
+    (i) =>
+      [i.key, i.title, i.assignee, i.status].join(' ').toLowerCase().includes(term) &&
+      filters.every(([key]) => {
+        const value = params.get(key);
+        if (!value || key === 'project') return true;
+        if (key === 'owner')
+          return value === 'Assigned to me'
+            ? i.assigned
+            : value === 'Unassigned'
+              ? !i.assignee
+              : i.watching;
+        return i[key] === value;
+      }),
   );
+  function update(key: string, value: string) {
+    const next = new URLSearchParams(params);
+    if (key === 'project') {
+      next.delete('status');
+      next.delete('type');
+    }
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next, { replace: true });
+  }
   return (
     <section className="space-y-4">
-      <h1 className={title}>Search</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className={title}>Search</h1>
+        <Export
+          name="waymark-issues"
+          rows={[
+            [
+              'Issue',
+              'Title',
+              'Type',
+              'Status',
+              'Priority',
+              'Assignee',
+              'Due date',
+              'Story points',
+              'Updated',
+            ],
+            ...items.map((i) => [
+              i.key,
+              i.title,
+              i.type,
+              i.status,
+              i.priority,
+              i.assignee,
+              i.due?.slice(0, 10) ?? null,
+              i.points,
+              i.updated,
+            ]),
+          ]}
+        />
+      </div>
       <label className="flex min-h-11 items-center gap-3 rounded-xl bg-surface px-4 shadow-card">
         <Search size={18} />
         <input
           type="search"
           className="min-w-0 flex-1 bg-transparent py-3"
-          aria-label="Search projects and recent issues"
-          placeholder="Projects and recent issues"
+          aria-label="Search projects, issues and assignees"
+          placeholder="Projects, issue keys, titles or assignees"
           maxLength={100}
           value={query}
-          onChange={(e) => setParams({ q: e.target.value }, { replace: true })}
+          onChange={(e) => update('q', e.target.value)}
         />
       </label>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        {filters.map(([key, label, choices]) => (
+          <label key={key} className="text-xs font-semibold text-muted">
+            {label}
+            <Select
+              wrapperClassName="mt-1"
+              className="block min-h-11 rounded-xl border border-border bg-surface px-3 text-sm text-fg"
+              value={params.get(key) ?? ''}
+              onChange={(e) => update(key, e.target.value)}
+            >
+              <option value="">All</option>
+              {choices.map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </Select>
+          </label>
+        ))}
+      </div>
       {!!matches.length && <ProjectList projects={matches} />}
+      <div className="flex items-center justify-between">
+        <h2 className="font-bold">Issues ({items.length})</h2>
+        {(filtered || query) && (
+          <Button variant="ghost" onClick={() => setParams({})}>
+            Clear filters
+          </Button>
+        )}
+      </div>
       {items.length ? (
         <Rows items={items} />
       ) : (
@@ -637,7 +756,7 @@ export function WeekRail({ projects }: Data) {
             </p>
           ))
         ) : (
-          <p className="text-sm text-muted">No recent issues due on this day.</p>
+          <p className="text-sm text-muted">No issues due on this day.</p>
         )}
       </div>
       {active.map((p) => {

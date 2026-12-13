@@ -329,6 +329,12 @@ export interface WorkspaceProject {
   issues: WorkspaceIssue[];
 }
 export interface WorkspaceIssue {
+  updated: string;
+  priority: string;
+  points: number | null;
+  watching: boolean;
+  watchers: number;
+
   key: string;
   title: string;
   type: string;
@@ -631,3 +637,17 @@ export type Inbox = {
     readAt: string | null;
   }[];
 };
+
+export const workspaceQuery = z.object({ full: z.literal('1').optional() });
+export interface ProjectReport {
+  flow: ReturnType<typeof import('@waymark/core').flow>;
+  velocity: number;
+  sprints: {
+    id: string;
+    name: string;
+    active: boolean;
+    committed: number;
+    completed: number;
+    burn: import('@waymark/core').BurndownPoint[];
+  }[];
+}

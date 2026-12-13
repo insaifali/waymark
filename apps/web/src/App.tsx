@@ -17,8 +17,10 @@ import { API_URL, api } from './lib/api';
 
 function Workspace() {
   const { pathname } = useLocation();
+  const full = ['/', '/calendar', '/my-work', '/search'].includes(pathname);
   const session = useQuery({
-    queryKey: ['session'],
+    queryKey: ['session', full],
+    gcTime: 0,
     staleTime: 0,
     retry: false,
     queryFn: async () => {
@@ -35,7 +37,9 @@ function Workspace() {
         : [];
       const active = companies.find((c) => c.active);
       const projects = active
-        ? await api<WorkspaceProject[]>('/api/workspace/' + active.membershipId)
+        ? await api<WorkspaceProject[]>(
+            '/api/workspace/' + active.membershipId + (full ? '?full=1' : ''),
+          )
         : [];
       return { profile, companies, invites, projects };
     },

@@ -1,4 +1,4 @@
-import { MessageSquare, Paperclip } from 'lucide-react';
+import { Eye, MessageSquare, Paperclip } from 'lucide-react';
 import { cn } from '../lib/cn';
 import { AvatarStack } from './Avatar';
 
@@ -26,6 +26,7 @@ export interface IssueCardProps {
   accent: Accent;
   people: string[];
 
+  watchers?: number;
   comments: number;
   attachments: number;
 }
@@ -46,6 +47,12 @@ export function IssueCard(p: IssueCardProps) {
       <div className="mt-auto flex items-center justify-between pt-3">
         <AvatarStack names={p.people} size={28} />
         <div className="flex items-center gap-3 text-xs text-muted">
+          {p.watchers !== undefined && (
+            <span className="flex items-center gap-1" aria-label={p.watchers + ' watchers'}>
+              <Eye size={14} />
+              {p.watchers}
+            </span>
+          )}
           <span className="flex items-center gap-1" aria-label={`${p.comments} comments`}>
             <MessageSquare size={14} aria-hidden /> {p.comments}
           </span>
