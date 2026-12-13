@@ -93,7 +93,7 @@ function Sidebar({ onNavigate, manageMail }: { onNavigate?: () => void; manageMa
       <div
         ref={list}
         className={cn(
-          'min-h-0 flex-1 scroll-pb-20 overflow-y-auto overscroll-contain',
+          'sidebar-links min-h-0 flex-1 scroll-pb-20 overflow-y-auto overscroll-contain',
           moreBelow && 'sidebar-fade',
         )}
       >

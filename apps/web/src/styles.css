@@ -300,3 +300,11 @@ body {
 .sidebar-fade {
   mask-image: linear-gradient(to bottom, black calc(100% - 88px), transparent calc(100% - 40px));
 }
+
+.sidebar-links {
+  scrollbar-width: none;
+}
+
+.sidebar-links::-webkit-scrollbar {
+  display: none;
+}
