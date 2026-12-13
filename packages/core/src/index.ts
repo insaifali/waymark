@@ -11,3 +11,4 @@ export * from './company';
 export * from './issues';
 export * from './planning';
 export * from './board';
+export * from './live';

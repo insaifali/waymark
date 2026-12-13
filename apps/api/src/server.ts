@@ -59,7 +59,7 @@ const app = createApp({
 });
 
 const server = createServer(app);
-attachSocket(server, env.WEB_ORIGIN, auth);
+attachSocket(server, env.WEB_ORIGIN, auth, app);
 
 server.listen(env.API_PORT, () => {
   logger.info(`Waymark API on http://localhost:${env.API_PORT} (health: /health)`);

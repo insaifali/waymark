@@ -33,15 +33,16 @@ export type Ack<T = unknown> = { ok: true; data: T } | { ok: false; error: strin
 
 /** server → client */
 export interface ServerToClientEvents {
+  'project.updated': (p: { projectId: string }) => void;
   'issue.viewers': (names: string[]) => void;
   'issue.created': (p: { issueId: string; version: number }) => void;
   'issue.updated': (p: { issueId: string; version: number; fields: string[] }) => void;
   'issue.moved': (p: IssueMovedPayload) => void;
   'issue.deleted': (p: { issueId: string }) => void;
-  'comment.added': (p: { issueId: string; commentId: string }) => void;
+  'comment.added': (p: { issueId: string; commentId: string; version: number }) => void;
   'sprint.started': (p: { sprintId: string }) => void;
   'sprint.completed': (p: { sprintId: string }) => void;
-  'presence.update': (p: { room: string; userIds: string[] }) => void;
+  'presence.update': (p: { room: string; userIds: string[]; names: string[] }) => void;
   'notification.new': (p: { id: string; title: string; link: string }) => void;
   'chat.message': (p: ChatMessagePayload) => void;
   'chat.edited': (p: ChatMessagePayload) => void;

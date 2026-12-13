@@ -20,6 +20,7 @@ workspace.get('/:membershipId', requireOrg('issue.read'), async (req, res) => {
     where: scoped(org, { archivedAt: null, members: { some: mine } }),
     orderBy: { name: 'asc' },
     select: {
+      id: true,
       key: true,
       name: true,
       members: {
@@ -62,6 +63,7 @@ workspace.get('/:membershipId', requireOrg('issue.read'), async (req, res) => {
     projects.map((p): WorkspaceProject => {
       const sprint = p.sprints[0];
       return {
+        id: p.id,
         key: p.key,
         name: p.name,
         chat: !!p.chatChannel?.members.length,

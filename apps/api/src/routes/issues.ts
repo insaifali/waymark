@@ -1,3 +1,4 @@
+import { publish } from '../socket/events';
 import { lockWorkflow } from './workflows';
 import { Router, type Request } from 'express';
 import { randomBytes, randomUUID, createHmac, timingSafeEqual } from 'node:crypto';
@@ -348,7 +349,12 @@ issues.post(path, async (req, res) => {
         });
         if (cmd.labels.length) await setLabels(created.id, cmd.labels);
         await audit(created.id, 'Issue created');
-        return { key: formatIssueKey(key, created.number) };
+        return {
+          key: formatIssueKey(key, created.number),
+          projectId,
+          issueId: created.id,
+          version: created.version,
+        };
       }
       if (cmd.action === 'status') await lockWorkflow(tx, org, projectId);
       const current = await tx.issue.findFirstOrThrow({
@@ -363,6 +369,8 @@ issues.post(path, async (req, res) => {
       });
       if (!changed.count) throw conflict();
       const unique = scoped(org, { id: issueId });
+      let commentId: string | undefined;
+      let moved: import('@waymark/shared').IssueMovedPayload | undefined;
       switch (cmd.action) {
         case 'edit': {
           const { dueDate, ...fields } = cmd.fields;
@@ -401,9 +409,10 @@ issues.post(path, async (req, res) => {
           break;
         }
         case 'comment': {
-          await tx.comment.create({
+          const comment = await tx.comment.create({
             data: scoped(org, { issueId, authorId: userId, body: cmd.body }),
           });
+          commentId = comment.id;
           await audit(issueId, 'Comment added');
           break;
         }
@@ -436,7 +445,7 @@ issues.post(path, async (req, res) => {
             where: { ...scope, statusId: next.id },
             orderBy: { rank: 'desc' },
           });
-          await tx.issue.update({
+          const updated = await tx.issue.update({
             where: unique,
             data: {
               statusId: next.id,
@@ -444,6 +453,14 @@ issues.post(path, async (req, res) => {
               resolvedAt: next.category === 'done' ? new Date() : null,
             },
           });
+          moved = {
+            issueId,
+            statusId: next.id,
+            rank: updated.rank,
+            sprintId: updated.sprintId,
+            actorId: userId,
+            version: updated.version,
+          };
           await audit(issueId, 'Status changed', 'status', current.status.name, next.name);
           break;
         }
@@ -504,14 +521,44 @@ issues.post(path, async (req, res) => {
           break;
         }
       }
-      return { key: formatIssueKey(key, number) };
+      return {
+        key: formatIssueKey(key, number),
+        projectId,
+        issueId,
+        version: version + 1,
+        commentId,
+        moved,
+      };
     });
     if (removed) {
       const { staged } = removed;
       removed = undefined;
       await unlink(staged).catch(() => logger.error('Attachment cleanup failed'));
     }
-    res.json(result);
+    const { projectId, issueId, version } = result;
+    publish(
+      req.app,
+      req.auth!.orgId!,
+      projectId,
+      (peer) => {
+        if (cmd.action === 'create') peer.emit('issue.created', { issueId, version });
+        else if (result.moved) peer.emit('issue.moved', result.moved);
+        else {
+          peer.emit('issue.updated', {
+            issueId,
+            version,
+            fields:
+              cmd.action === 'edit'
+                ? Object.keys(cmd.fields).filter((k) => k !== 'version')
+                : [cmd.action],
+          });
+          if (result.commentId)
+            peer.emit('comment.added', { issueId, version, commentId: result.commentId });
+        }
+      },
+      cmd.action === 'link' || cmd.action === 'create' ? undefined : issueId,
+    );
+    res.json({ key: result.key });
   } catch (error) {
     if (removed) await rename(removed.staged, removed.original);
     if (pending) await unlink(pending).catch(() => undefined);

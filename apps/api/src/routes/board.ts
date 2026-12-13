@@ -1,3 +1,4 @@
+import { publish } from '../socket/events';
 import { Router } from 'express';
 import { boardPlacement, canTransition, wouldExceedWip } from '@waymark/core';
 import { getPrisma, scoped } from '@waymark/db';
@@ -87,7 +88,7 @@ boardRoutes.patch('/:id/move', requireOrg('issue.move'), async (req, res) => {
     const rows = await tx.issue.findMany({
       where: { ...scope, statusId: toStatusId, id: { not: id } },
       orderBy,
-      select: { id: true, rank: true, version: true },
+      select: { id: true, rank: true, version: true, sprintId: true },
     });
     const changes = boardPlacement(rows, beforeId, afterId);
     if (!changes) {
@@ -120,7 +121,28 @@ boardRoutes.patch('/:id/move', requireOrg('issue.move'), async (req, res) => {
         ...(changing ? { field: 'status', fromValue: issue.status.name, toValue: next.name } : {}),
       }),
     });
-    return { id, statusId: toStatusId, version: version + 1 };
+    return {
+      projectId,
+      updates: changes.map((change) => {
+        const row = change.id ? rows.find((r) => r.id === change.id) : null;
+        return {
+          issueId: change.id ?? id,
+          statusId: toStatusId,
+          rank: change.rank,
+          sprintId: row ? row.sprintId : issue.sprintId,
+          actorId: userId,
+          version: (row?.version ?? version) + 1,
+        };
+      }),
+    };
   });
-  res.json(result);
+  for (const update of result.updates)
+    publish(
+      req.app,
+      org,
+      result.projectId,
+      (peer) => peer.emit('issue.moved', update),
+      update.issueId,
+    );
+  res.json({ id, statusId: toStatusId, version: version + 1 });
 });

@@ -1,3 +1,4 @@
+import { watchChanges } from '../lib/live';
 import { statusColors } from '../lib/statusColors';
 import { CommentBubble, CommentComposer } from '../components/IssueComments';
 import { io, type Socket } from 'socket.io-client';
@@ -929,6 +930,7 @@ function IssueForm({
 }
 
 function useIssueViewers(issueId: string | undefined, membershipId: string) {
+  const cache = useQueryClient();
   const [names, setNames] = useState<string[]>([]);
   useEffect(() => {
     if (!issueId) return;
@@ -939,8 +941,13 @@ function useIssueViewers(issueId: string | undefined, membershipId: string) {
       forceNew: true,
       transports: ['websocket'],
     });
+    const changes = watchChanges(socket, cache);
+    socket.on('connect', changes.refresh);
     socket.on('issue.viewers', setNames);
-    socket.on('disconnect', () => setNames([]));
+    socket.on('disconnect', (reason) => {
+      setNames([]);
+      if (reason === 'io server disconnect') changes.refresh();
+    });
     function leave() {
       socket.disconnect();
     }
@@ -956,10 +963,11 @@ function useIssueViewers(issueId: string | undefined, membershipId: string) {
       document.removeEventListener('visibilitychange', sync);
       window.removeEventListener('pagehide', leave);
       window.removeEventListener('pageshow', sync);
+      changes.stop();
       socket.removeAllListeners();
       leave();
     };
-  }, [issueId, membershipId]);
+  }, [issueId, membershipId, cache]);
   return names;
 }
 function IssueViewers({ names }: { names: string[] }) {

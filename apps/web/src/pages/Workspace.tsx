@@ -1,3 +1,4 @@
+import { useProjectLive } from '../lib/live';
 import { Board } from './Board';
 import { IssueFilters, defaultFilter } from '../components/IssueFilters';
 import { filterIssues } from '@waymark/core';
@@ -425,6 +426,20 @@ function ProjectIssues({
   );
 }
 
+function Presence({ id }: { id: string }) {
+  const { online, names } = useProjectLive(id);
+  return (
+    <div
+      className="flex items-center gap-2 text-xs font-semibold text-muted"
+      role="status"
+      title={names.join(', ')}
+    >
+      <span className={'size-2 rounded-full ' + (online ? 'bg-green' : 'bg-orange')} />
+      {online ? names.length + ' online' : 'Connecting…'}
+      {online && <AvatarStack names={names} max={4} size={26} />}
+    </div>
+  );
+}
 export function ProjectPage({
   projects,
   manage,
@@ -439,7 +454,10 @@ export function ProjectPage({
   return (
     <section className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="min-w-0 break-words text-2xl font-bold">{p.name}</h1>
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <h1 className="min-w-0 break-words text-2xl font-bold">{p.name}</h1>
+          {view !== 'chat' && <Presence key={p.id} id={p.id} />}
+        </div>
         {view === 'board' && (
           <div className="flex rounded-xl bg-surface p-1 shadow-card">
             <Button

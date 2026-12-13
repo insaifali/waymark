@@ -1,3 +1,4 @@
+import { publish } from '../socket/events';
 import { createHash } from 'node:crypto';
 import { Router } from 'express';
 import { can, canTransition, rankBetween, statusProblem, wouldExceedWip } from '@waymark/core';
@@ -78,6 +79,7 @@ async function handle(req: import('express').Request, res: import('express').Res
   if (input && !input.success) throw badRequest();
   const cmd = input?.data;
   try {
+    let project = '';
     const result = await getPrisma().$transaction(
       async (tx) => {
         const actor = await tx.member.findFirstOrThrow({
@@ -88,6 +90,7 @@ async function handle(req: import('express').Request, res: import('express').Res
           where: scoped(org, { key, archivedAt: null }),
           select: { id: true },
         });
+        project = projectId;
         if (cmd) await lockWorkflow(tx, org, projectId);
         const view = await snapshot(tx, org, projectId);
         if (!cmd) return view;
@@ -260,6 +263,10 @@ async function handle(req: import('express').Request, res: import('express').Res
       },
       { timeout: 15000 },
     );
+    if (cmd)
+      publish(req.app, org, project, (peer) =>
+        peer.emit('project.updated', { projectId: project }),
+      );
     res.json(result);
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002')

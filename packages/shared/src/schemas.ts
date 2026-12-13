@@ -304,6 +304,7 @@ export type PendingInvites = {
 
 // Read-only navigation and previews. Full work lists come with the dashboard.
 export interface WorkspaceProject {
+  id: string;
   key: string;
   name: string;
   chat: boolean;
@@ -569,3 +570,7 @@ export type BoardData = {
     _count: { comments: number; attachments: number };
   }[];
 };
+
+export const liveRoomSchema = z.strictObject({
+  room: z.string().regex(/^(org|user|board|issue|chat):[a-zA-Z0-9_-]{1,64}$/),
+});

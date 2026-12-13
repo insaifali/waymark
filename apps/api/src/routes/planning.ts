@@ -1,3 +1,4 @@
+import { publish } from '../socket/events';
 import { createHash } from 'node:crypto';
 import { Router } from 'express';
 import { canStartSprint, carryOver, placement, rankBetween, sumPoints } from '@waymark/core';
@@ -37,6 +38,7 @@ async function snapshot(
       id: true,
       version: true,
       rank: true,
+      statusId: true,
       number: true,
       title: true,
       type: true,
@@ -61,8 +63,11 @@ planning.post(path, async (req, res) => {
   const parsed = planningCommand.safeParse(req.body);
   if (!parsed.success) throw badRequest('Check the sprint details and dates.');
   const cmd = parsed.data;
+  const updates: import('@waymark/shared').IssueMovedPayload[] = [];
+  let project = '';
   await getPrisma().$transaction(async (tx) => {
     const { org, projectId, userId, permitted } = await issueContext(tx, req);
+    project = projectId;
     if (!permitted('sprint.manage')) throw forbidden();
     await lockWorkflow(tx, org, projectId);
     const { sprints, issues, revision } = await snapshot(tx, org, projectId);
@@ -116,6 +121,14 @@ planning.post(path, async (req, res) => {
         data: { rank, sprintId, version: { increment: 1 } },
       });
       if (!result.count) throw conflict();
+      updates.push({
+        issueId: row.id,
+        statusId: row.statusId,
+        rank,
+        sprintId,
+        version: row.version + 1,
+        actorId: userId,
+      });
       const name = (id: string | null) => (id ? sprint(id).name : 'Backlog');
       await tx.activity.create({
         data: scoped(org, {
@@ -159,6 +172,12 @@ planning.post(path, async (req, res) => {
         change.rank,
         cmd.target,
       );
+  });
+  publish(req.app, req.auth!.orgId!, project, (peer) => {
+    for (const update of updates) peer.emit('issue.moved', update);
+    if (cmd.action === 'start') peer.emit('sprint.started', { sprintId: cmd.id });
+    if (cmd.action === 'complete') peer.emit('sprint.completed', { sprintId: cmd.id });
+    if (cmd.action === 'create') peer.emit('project.updated', { projectId: project });
   });
   res.json({ ok: true });
 });

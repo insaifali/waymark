@@ -1,43 +1,74 @@
 import { getPrisma, scoped } from '@waymark/db';
-import { issueViewerSchema, rooms } from '@waymark/shared';
-import { canInProject } from '@waymark/core';
+import {
+  issueViewerSchema,
+  rooms,
+  liveRoomSchema,
+  type ClientToServerEvents,
+  type ServerToClientEvents,
+} from '@waymark/shared';
+import { canInProject, socketBudget } from '@waymark/core';
 import type { AuthContext as Identity } from '../middleware/auth';
 import type { Auth } from '../auth';
 import { resolveSession } from '../middleware/session';
 import type { Server as HttpServer } from 'node:http';
+import type { Application } from 'express';
 import { Server } from 'socket.io';
-import type { ClientToServerEvents, ServerToClientEvents } from '@waymark/shared';
 import { logger } from '../lib/logger';
+import { publishers } from './events';
 
-async function mayView(identity: Identity, issueId: string, membershipId: string) {
-  const { orgId, userId, orgRole } = identity;
-  if (!orgId || !orgRole) return false;
-  const member = scoped(orgId, { userId });
-  const issue = await getPrisma().issue.findFirst({
-    where: scoped(orgId, {
-      id: issueId,
-      project: scoped(orgId, {
-        archivedAt: null,
-        organization: { members: { some: { ...member, id: membershipId, role: orgRole } } },
-        ...(canInProject(orgRole, false, 'issue.read') ? {} : { members: { some: member } }),
-      }),
-    }),
-    select: { id: true },
+type State = Identity & {
+  view?: { issueId: string; membershipId: string };
+  subscriptions: Map<string, string>;
+};
+async function access(identity: Identity, room: string, membershipId?: string) {
+  const { orgId: org, userId, orgRole } = identity;
+  if (!org || !orgRole) return null;
+  const [type, id] = room.split(':');
+  if (!id) return null;
+  if (type === 'org') return id === org ? '' : null;
+  if (type === 'user') return id === userId ? '' : null;
+  const member = scoped(org, { userId });
+  const project = scoped(org, {
+    archivedAt: null,
+    organization: {
+      members: {
+        some: { ...member, ...(membershipId ? { id: membershipId } : {}), role: orgRole },
+      },
+    },
+    ...(canInProject(orgRole, false, 'issue.read') ? {} : { members: { some: member } }),
   });
-  return !!issue;
+  const db = getPrisma();
+  if (type === 'board')
+    return (
+      (await db.project.findFirst({ where: { ...project, id }, select: { id: true } }))?.id ?? null
+    );
+  if (type === 'issue')
+    return (
+      (
+        await db.issue.findFirst({
+          where: scoped(org, { id, project }),
+          select: { projectId: true },
+        })
+      )?.projectId ?? null
+    );
+  if (type === 'chat')
+    return (
+      (
+        await db.chatChannel.findFirst({
+          where: scoped(org, { id, project, members: { some: member } }),
+          select: { projectId: true },
+        })
+      )?.projectId ?? null
+    );
+  return null;
 }
 
-export function attachSocket(server: HttpServer, webOrigin: string, auth: Auth) {
-  const io = new Server<
-    ClientToServerEvents,
-    ServerToClientEvents,
-    Record<string, never>,
-    Identity & { view?: { issueId: string; membershipId: string } }
-  >(server, {
-    cors: { origin: webOrigin, credentials: true },
-    maxHttpBufferSize: 64 * 1024,
-  });
-
+export function attachSocket(server: HttpServer, webOrigin: string, auth: Auth, app?: Application) {
+  const io = new Server<ClientToServerEvents, ServerToClientEvents, Record<string, never>, State>(
+    server,
+    { cors: { origin: webOrigin, credentials: true }, maxHttpBufferSize: 64 * 1024 },
+  );
+  type Peer = typeof io.sockets.sockets extends Map<string, infer T> ? T : never;
   io.use(async (socket, next) => {
     try {
       if (socket.handshake.headers.origin === webOrigin) {
@@ -47,9 +78,14 @@ export function attachSocket(server: HttpServer, webOrigin: string, auth: Auth) 
             socket.handshake.auth?.issueId === undefined
               ? undefined
               : issueViewerSchema.parse(socket.handshake.auth);
-          if (view && !(await mayView(identity, view.issueId, view.membershipId)))
-            return next(new Error('Issue unavailable.'));
-          socket.data = { ...identity, view };
+          const subscriptions = new Map<string, string>();
+          if (view) {
+            const room = rooms.issue(view.issueId);
+            const project = await access(identity, room, view.membershipId);
+            if (!project) return next(new Error('Issue unavailable.'));
+            subscriptions.set(room, project);
+          }
+          socket.data = { ...identity, view, subscriptions };
           return next();
         }
       }
@@ -59,49 +95,123 @@ export function attachSocket(server: HttpServer, webOrigin: string, auth: Auth) 
     next(new Error('Please sign in.'));
   });
 
-  io.on('connection', (socket) => {
-    socket.emit('system.ping', { at: new Date().toISOString() });
-
-    const view = socket.data.view;
-    if (view) {
-      const room = rooms.issue(view.issueId);
-      const publish = () => {
-        const viewers = new Map<string, string>();
-        for (const id of io.sockets.adapter.rooms.get(room) ?? []) {
-          const peer = io.sockets.sockets.get(id);
-          if (peer) viewers.set(peer.data.userId, peer.data.name);
-        }
-        io.to(room).emit('issue.viewers', [...viewers.values()]);
-      };
-      socket.join(room);
-      publish();
-      const timer = setInterval(async () => {
-        try {
-          const current = await resolveSession(auth, socket.handshake.headers);
-          if (
-            current?.userId === socket.data.userId &&
-            current.orgId === socket.data.orgId &&
-            (await mayView(current, view.issueId, view.membershipId))
-          )
-            return;
-        } catch {
-          logger.warn('Issue access check failed');
-        }
-        socket.disconnect(true);
-      }, 30000);
-      socket.on('disconnect', () => {
-        clearInterval(timer);
-        publish();
-      });
+  async function verify(peer: Peer, room: string) {
+    try {
+      const identity = await resolveSession(auth, peer.handshake.headers);
+      if (identity?.userId === peer.data.userId && identity.orgId === peer.data.orgId) {
+        const project = await access(identity, room, peer.data.view?.membershipId);
+        if (project !== null && peer.connected) return project;
+      }
+    } catch {
+      logger.warn('Live access check failed');
     }
-
-    socket.on('room.join', (_p, ack) => {
-      // Phase 3/14: check socket.data.userId, then membership of the room's company/project.
-      if (typeof ack === 'function') ack({ ok: false, error: 'Room unavailable.' });
+    return null;
+  }
+  async function members(room: string) {
+    const peers = Array.from(io.sockets.adapter.rooms.get(room) ?? []).map((id) =>
+      io.sockets.sockets.get(id),
+    );
+    const checked = await Promise.all(
+      peers.map(async (peer) => {
+        if (!peer) return;
+        const project = await verify(peer, room);
+        if (project === null) {
+          peer.disconnect(true);
+          return;
+        }
+        if (peer.rooms.has(room) && peer.data.subscriptions.get(room) === project) return peer;
+      }),
+    );
+    return checked.filter((p): p is Peer => !!p);
+  }
+  // A slower access check must not overwrite a newer join or leave.
+  const pendingPresence = new Map<string, symbol>();
+  async function presence(room: string) {
+    if (!room.startsWith('board:') && !room.startsWith('issue:')) return;
+    const ticket = Symbol();
+    pendingPresence.set(room, ticket);
+    const peers = await members(room);
+    if (pendingPresence.get(room) !== ticket) return;
+    pendingPresence.delete(room);
+    const users = new Map(peers.map((p) => [p.data.userId, p.data.name]));
+    for (const peer of peers) {
+      if (room.startsWith('issue:')) peer.emit('issue.viewers', [...users.values()]);
+      else
+        peer.emit('presence.update', {
+          room,
+          userIds: [...users.keys()],
+          names: [...users.values()],
+        });
+    }
+  }
+  if (app)
+    publishers.set(app, async (org, project, deliver, issueId) => {
+      const targets = new Set([rooms.board(project)]);
+      if (issueId) targets.add(rooms.issue(issueId));
+      else
+        for (const peer of io.sockets.sockets.values()) {
+          if (peer.data.orgId !== org) continue;
+          for (const [room, id] of peer.data.subscriptions)
+            if (id === project && room.startsWith('issue:')) targets.add(room);
+        }
+      const recipients = new Set((await Promise.all([...targets].map(members))).flat());
+      for (const peer of recipients) if (peer.connected && peer.data.orgId === org) deliver(peer);
     });
 
-    socket.on('disconnect', (reason) => logger.debug({ reason }, 'socket disconnected'));
-  });
+  io.on('connection', (socket) => {
+    socket.emit('system.ping', { at: new Date().toISOString() });
+    const subs = socket.data.subscriptions;
+    for (const room of subs.keys()) {
+      socket.join(room);
+      void presence(room);
+    }
+    let budget = { start: Date.now(), count: 0 };
+    socket.use((_, next) => {
+      const updated = socketBudget(budget, Date.now());
+      if (!updated) {
+        socket.disconnect(true);
+        return;
+      }
+      budget = updated;
+      next();
+    });
+    let joins = Promise.resolve();
+    socket.on('room.join', (input, ack) => {
+      joins = joins.then(async () => {
+        if (typeof ack !== 'function') return;
+        const parsed = liveRoomSchema.safeParse(input);
+        const denied = () => ack({ ok: false, error: 'Room unavailable.' });
+        if (!parsed.success || subs.size >= 8 || !socket.connected) return denied();
+        const { room } = parsed.data;
 
+        const project = await verify(socket, room);
+
+        if (project === null) return denied();
+        subs.set(room, project);
+        socket.join(room);
+        ack({ ok: true, data: null });
+        void presence(room);
+      });
+    });
+    socket.on('room.leave', (input) => {
+      joins = joins.then(() => {
+        const parsed = liveRoomSchema.safeParse(input);
+        if (!parsed.success || !subs.delete(parsed.data.room)) return;
+        socket.leave(parsed.data.room);
+        void presence(parsed.data.room);
+      });
+    });
+    const timer = setInterval(async () => {
+      for (const room of subs.keys())
+        if ((await verify(socket, room)) === null) {
+          socket.disconnect(true);
+          break;
+        }
+    }, 30000);
+    socket.on('disconnect', () => {
+      clearInterval(timer);
+      for (const room of subs.keys()) void presence(room);
+    });
+  });
   return io;
 }
