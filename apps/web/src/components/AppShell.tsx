@@ -1,3 +1,4 @@
+import { listenForAudioGesture, playNotification, previewSound } from '../lib/notificationSound';
 import { useInbox } from '../pages/Notifications';
 import { io, type Socket } from 'socket.io-client';
 import { rooms, type ServerToClientEvents, type ClientToServerEvents } from '@waymark/shared';
@@ -242,6 +243,7 @@ export function AppShell({
   profile: Profile;
   companies: CompanyChoice[];
 }) {
+  const [audioBlocked, setAudioBlocked] = useState(false);
   const manageMail = can(profile.orgRole, 'org.mail.manage');
   const active = companies.some((c) => c.active);
   const unread = useInbox(companies.find((c) => c.active)?.membershipId ?? '').data?.unread ?? 0;
@@ -273,9 +275,14 @@ export function AppShell({
       refresh();
       refreshInbox();
     });
-    socket.on('notification.new', refreshInbox);
+    const stopListening = listenForAudioGesture(profile.userId, () => setAudioBlocked(false));
+    socket.on('notification.new', ({ id }) => {
+      refreshInbox();
+      void playNotification(profile.userId, id, () => setAudioBlocked(true));
+    });
     socket.on('connect', refreshInbox);
     return () => {
+      stopListening();
       clearTimeout(timer);
       socket.removeAllListeners();
       socket.disconnect();
@@ -403,6 +410,27 @@ export function AppShell({
           )}
         </div>
       </header>
+      {audioBlocked && (
+        <div
+          role="status"
+          className="fixed inset-x-3 top-16 z-[60] mx-auto flex w-fit max-w-full items-center gap-2 rounded-xl border border-border bg-surface px-3 py-1 text-sm shadow-lg"
+        >
+          <span>Notification sound is paused.</span>
+          <button
+            className="min-h-11 font-semibold text-primary"
+            onClick={async () => setAudioBlocked(!(await previewSound()))}
+          >
+            Enable sound
+          </button>
+          <button
+            className="grid size-11 place-items-center"
+            aria-label="Dismiss sound reminder"
+            onClick={() => setAudioBlocked(false)}
+          >
+            <X size={16} />
+          </button>
+        </div>
+      )}
       {signOutFailed && (
         <p role="alert" className="bg-surface p-2">
           Could not sign out. Please try again later.

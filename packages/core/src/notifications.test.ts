@@ -65,3 +65,27 @@ describe('notification rules', () => {
     expect(r).toEqual({ inApp: ['nimal'], email: [] });
   });
 });
+
+it('routes ordinary chat separately from mentions and defaults to in-app only', () => {
+  const ctx = {
+    event: 'chat.message' as const,
+    actorId: 'kamal',
+    allowedUserIds: allowed,
+    mentionedIds: ['sara'],
+  };
+  expect(
+    recipientsFor(ctx, [{ event: 'chat.message', userId: 'ravi', inApp: false, email: true }]),
+  ).toEqual({ inApp: ['nimal'], email: ['ravi'] });
+});
+it('does not bypass muted comment mentions with a regular comment alert', () => {
+  expect(
+    audienceFor({
+      event: 'issue.commented',
+      actorId: 'kamal',
+      allowedUserIds: allowed,
+      assigneeId: 'sara',
+      reporterId: 'nimal',
+      mentionedIds: ['sara'],
+    }),
+  ).toEqual(['nimal']);
+});

@@ -98,6 +98,7 @@ export async function issueNotice(
   const mentionedIds = comment ? mentions(comment, people) : [];
   const ctx = {
     actorId,
+    mentionedIds,
     assigneeId: issue.assigneeId,
     reporterId: issue.reporterId,
     watcherIds: issue.watchers.map((w) => w.userId),
@@ -115,7 +116,7 @@ export async function issueNotice(
       db,
       org,
       { ...ctx, event: 'issue.mentioned', mentionedIds },
-      'Mentioned in ' + issueKey + ' · ' + issue.title,
+      'Mentioned in a comment on ' + issueKey + ' · ' + issue.title,
       data,
     );
     mentioned = await deliver(app, queue);

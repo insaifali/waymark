@@ -85,7 +85,7 @@ function Workspace() {
             element={<Notifications membership={active.membershipId} />}
           />
         )}
-        <Route path="/settings/notifications" element={<Preferences />} />
+        <Route path="/settings/notifications" element={<Preferences userId={profile.userId} />} />
         <Route path="/create-company" element={<CreateCompany first={!companies.length} />} />
         <Route
           path="/"

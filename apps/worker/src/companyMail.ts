@@ -58,7 +58,7 @@ async function recipient(
     }))
   )
     return;
-  if (template === 'chat.mentioned' && !data.channelId) return;
+  if ((template === 'chat.mentioned' || template === 'chat.message') && !data.channelId) return;
   if (
     data.channelId &&
     !(await db.chatMember.findFirst({

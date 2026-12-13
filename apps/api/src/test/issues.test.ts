@@ -79,6 +79,11 @@ it('isolates issues and rejects stale, foreign and unauthorized writes', async (
     await post(2, { action: 'comment', version: 1, body: 'Stale' }).expect(409);
     await post(2, { action: 'comment', version: 2, body: '@Test user' }).expect(200);
     await post(2, { action: 'comment', version: 3, body: '@Test user <script>' }).expect(200);
+    expect(
+      await db.notification.count({
+        where: scoped(orgId, { event: 'issue.mentioned', userId: a.auth.userId }),
+      }),
+    ).toBe(2);
     await post(2, { action: 'status', version: 4, statusId: b.statusId }).expect(404);
     await post(2, { action: 'link', version: 4, target: b.ids.issue, type: 'blocks' }).expect(404);
     await post(2, { action: 'link', version: 4, target: a.ids.issue, type: 'blocks' }).expect(200);

@@ -6,6 +6,7 @@ export const editableEvents = [
   'issue.due_soon',
   'sprint.started',
   'sprint.completed',
+  'chat.message',
   'chat.mentioned',
   'daily.digest',
 ] as const;
@@ -54,6 +55,7 @@ export function audienceFor(ctx: EventContext): string[] {
     case 'issue.due_soon':
       if (ctx.assigneeId) s.add(ctx.assigneeId);
       break;
+    case 'chat.message':
     case 'daily.digest':
     case 'sprint.started':
     case 'sprint.completed':
@@ -62,6 +64,9 @@ export function audienceFor(ctx: EventContext): string[] {
     case 'org.invited':
       break; // invites go to an email address, not a user — handled by the invite flow
   }
+  // A direct mention always follows its own preference, even when muted.
+  if (ctx.event === 'chat.message' || ctx.event === 'issue.commented')
+    ctx.mentionedIds?.forEach((id) => s.delete(id));
   s.delete(ctx.actorId);
   const allowed = new Set(ctx.allowedUserIds);
   return [...s].filter((id) => allowed.has(id));
@@ -69,7 +74,11 @@ export function audienceFor(ctx: EventContext): string[] {
 
 /** Default when a user has no saved preference: in-app on; email on except noisy events. */
 export function defaultPreference(event: NotificationEvent): { inApp: boolean; email: boolean } {
-  const quietEmail: NotificationEvent[] = ['issue.status_changed', 'chat.mentioned'];
+  const quietEmail: NotificationEvent[] = [
+    'issue.status_changed',
+    'chat.message',
+    'chat.mentioned',
+  ];
   return { inApp: true, email: !quietEmail.includes(event) };
 }
 

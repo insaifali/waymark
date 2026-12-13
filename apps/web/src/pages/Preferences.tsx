@@ -1,20 +1,36 @@
+import { useEffect, useState } from 'react';
+import { previewSound, setSound, soundEnabled } from '../lib/notificationSound';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import type { PreferenceChange, PreferenceRow } from '@waymark/shared';
-import { Bell, Mail } from 'lucide-react';
+import { Bell, Mail, Volume2, VolumeX } from 'lucide-react';
 import { api } from '../lib/api';
 
 const labels = {
   'issue.assigned': 'Issues assigned to me',
-  'issue.mentioned': 'Mentions in issues',
+  'issue.mentioned': 'Mentions in issue comments',
   'issue.status_changed': 'Issue status changes',
   'issue.commented': 'New comments',
   'issue.due_soon': 'Upcoming due dates',
-  'chat.mentioned': 'Mentions in chat',
+  'chat.message': 'New project chat messages',
+  'chat.mentioned': 'Mentions in project chat',
   'sprint.started': 'Sprint started',
   'sprint.completed': 'Sprint completed',
   'daily.digest': 'Daily summary',
 };
-export function Preferences() {
+export function Preferences({ userId }: { userId: string }) {
+  const [enabled, setEnabled] = useState(() => soundEnabled(userId));
+  const [feedback, setFeedback] = useState('');
+  useEffect(() => {
+    const sync = () => setEnabled(soundEnabled(userId));
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
+  }, [userId]);
+  async function preview() {
+    setFeedback('');
+    if (!(await previewSound()))
+      setFeedback('Sound is unavailable. Check your browser’s audio settings.');
+  }
+  const Speaker = enabled ? Volume2 : VolumeX;
   const path = '/api/preferences';
   const rows = useQuery({
     queryKey: ['preferences'],
@@ -34,6 +50,50 @@ export function Preferences() {
       <p className="mt-2 text-sm text-muted">
         Choose how Waymark reaches you across all your companies. Changes save automatically.
       </p>
+      <div className="mt-6 flex flex-wrap items-center gap-3 rounded-card bg-surface p-4 shadow-sm sm:px-6">
+        <span className="grid size-10 place-items-center rounded-xl bg-primary-soft text-primary">
+          <Speaker size={19} />
+        </span>
+        <div className="min-w-36 flex-1">
+          <h2 className="font-bold">Notification sound</h2>
+          <p className="text-sm text-muted">Play a chime for live alerts in this browser.</p>
+        </div>
+        <div className="ml-auto flex items-center gap-4">
+          <button
+            className="min-h-11 rounded-xl px-3 text-sm font-semibold text-primary hover:bg-primary-soft"
+            onClick={() => void preview()}
+          >
+            Preview
+          </button>
+          <button
+            role="switch"
+            aria-label="Notification sound"
+            aria-checked={enabled}
+            className="flex min-h-11 items-center"
+            onClick={() => {
+              const next = !enabled;
+              setEnabled(next);
+              const saved = setSound(userId, next);
+              if (next) void preview();
+              setFeedback(saved ? '' : 'This setting applies only to this tab.');
+            }}
+          >
+            <span
+              className={
+                'flex h-7 w-12 items-center rounded-full p-1 ' +
+                (enabled ? 'justify-end bg-primary' : 'bg-muted')
+              }
+            >
+              <span className="size-5 rounded-full bg-white shadow-sm" />
+            </span>
+          </button>
+        </div>
+        {feedback && (
+          <p role="status" className="w-full text-sm text-muted">
+            {feedback}
+          </p>
+        )}
+      </div>
       <div className="mt-6 rounded-card bg-surface p-3 shadow-sm sm:px-6">
         <table className="w-full text-sm">
           <thead>

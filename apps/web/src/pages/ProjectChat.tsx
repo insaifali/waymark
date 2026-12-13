@@ -116,7 +116,10 @@ function Bubble({
       </p>
     );
   const mine = m.senderId === me;
-  const name = m.sender?.name ?? 'Former member';
+  const name =
+    m.sender?.name ??
+    people.find((person) => person.userId === m.senderId)?.name ??
+    'Former member';
   const others = people.filter((p) => p.userId !== me);
   const seen = others.filter((p) => atLeast(p.read, m));
   const tick = tickState(

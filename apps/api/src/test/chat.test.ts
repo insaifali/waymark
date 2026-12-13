@@ -135,6 +135,8 @@ it('isolates project chat, deduplicates retries, delivers mentions and enforces 
         .set(two.headers)
         .expect(200)
     ).body;
+    expect(page.messages[0].sender).toEqual({ name: 'Test 1' });
+    expect(page.messages[0].replyTo.sender).toEqual({ name: 'Test 1' });
     expect(page.messages[0].replyTo.body).toBe('Revised');
     expect(page.firstUnread).toBe(id);
     expect(
@@ -153,7 +155,10 @@ it('isolates project chat, deduplicates retries, delivers mentions and enforces 
           .expect(200)
       ).body.messages,
     ).toHaveLength(1);
-    two.socket.emit('chat.read', { channelId, messageId: id });
+    const updates = (await api.get(inbox).set(two.headers)).body;
+    expect(updates.unread).toBe(2);
+    expect(updates.items[0].event).toBe('chat.message');
+    two.socket.emit('chat.read', { channelId, messageId: page.messages[0].id });
     await expect.poll(() => one.events).toContain('chat.receipt');
     expect((await api.get(inbox).set(two.headers)).body.unread).toBe(0);
     await api.patch(inbox).set(two.headers).send(mark).expect(204);
@@ -163,10 +168,16 @@ it('isolates project chat, deduplicates retries, delivers mentions and enforces 
     await expect.poll(() => one.events).toContain('chat.typing');
     await api.delete(route).send({}).set(one.headers).expect(200);
     expect((await api.get(path).set(two.headers)).body.messages[1].replyTo.body).toBe('');
+    await api
+      .patch('/api/preferences')
+      .set(two.headers)
+      .send({ event: 'chat.message', channel: 'inApp', enabled: false })
+      .expect(204);
     for (let i = 0; i < 8; i++) expect((await send()).ok).toBe(true);
     expect((await send()).ok).toBe(false);
     expect(one.events.filter((e) => e === 'chat.typing')).toHaveLength(1);
     expect(other.events).toEqual([]);
+    expect((await api.get(inbox).set(two.headers)).body.unread).toBe(0);
     const file = {
       name: 'plan.pdf',
       content: Buffer.from('%PDF-1.4').toString('base64'),
@@ -194,7 +205,9 @@ it('isolates project chat, deduplicates retries, delivers mentions and enforces 
       .set(one.headers)
       .expect('Content-Disposition', /attachment/)
       .expect(200);
-    expect((await api.get(path).set(one.headers)).body.messages.at(-1).fileName).toBe(file.name);
+    const attachment = (await api.get(path).set(one.headers)).body.messages.at(-1);
+    expect(attachment.fileName).toBe(file.name);
+    expect(attachment.sender).toEqual({ name: 'Test 2' });
     await api
       .delete(path + '/' + saved.id)
       .set(two.headers)

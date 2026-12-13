@@ -180,7 +180,7 @@ chats.get('/:channelId', async (req, res) => {
       replyTo: {
         select: {
           id: true,
-          sender: true,
+          sender,
           body: true,
           deletedAt: true,
           channelId: true,
@@ -218,6 +218,7 @@ chats.get('/:channelId', async (req, res) => {
       .reverse()
       .map(({ replyTo, ...m }) => ({
         ...wire(m),
+        sender: m.sender,
         fileName: m.fileName,
         fileSize: m.fileSize,
         replyTo:
@@ -241,25 +242,41 @@ async function notify(
   channel: Awaited<ReturnType<typeof channelAccess>>,
   body: string,
   createdAt: Date,
-  previous = '',
+  previous?: string,
 ) {
   const { people, key } = channel;
-  const prior = mentionedUserIds(tokenizeChatBody(previous, people));
+  const prior = mentionedUserIds(tokenizeChatBody(previous ?? '', people));
   const ids = mentionedUserIds(tokenizeChatBody(body, people)).filter((id) => !prior.includes(id));
-  if (!ids.length) return;
-  const event = 'chat.mentioned' as const;
-  return prepare(
-    db,
-    org,
-    { actorId: userId, allowedUserIds: people.map((p) => p.userId), event, mentionedIds: ids },
-    'You were mentioned in ' + key + ' chat',
-    {
-      link: '/projects/' + key + '/chat',
-      projectId: channel.projectId,
-      channelId: channel.channelId,
-    },
-    createdAt,
-  );
+  const ctx = { actorId: userId, allowedUserIds: people.map((p) => p.userId), mentionedIds: ids };
+  const data = {
+    link: '/projects/' + key + '/chat',
+    projectId: channel.projectId,
+    channelId: channel.channelId,
+  };
+  const mention = ids.length
+    ? await prepare(
+        db,
+        org,
+        { ...ctx, event: 'chat.mentioned' },
+        'You were mentioned in ' + key + ' chat',
+        data,
+        createdAt,
+      )
+    : undefined;
+  const senderName = people.find((p) => p.userId === userId)?.name ?? 'Someone';
+  const regular =
+    previous === undefined
+      ? await prepare(
+          db,
+          org,
+          { ...ctx, event: 'chat.message' },
+          senderName + ' sent a message in ' + key + ' chat',
+          data,
+          createdAt,
+        )
+      : undefined;
+  return async (app?: import('express').Application) =>
+    Promise.all([mention?.(app), regular?.(app)]);
 }
 export async function sendChat(
   org: string,
@@ -347,7 +364,7 @@ export async function acknowledge(
       await tx.notification.updateMany({
         where: scoped(org, {
           userId,
-          event: 'chat.mentioned',
+          event: { in: ['chat.message', 'chat.mentioned'] },
           link: '/projects/' + key + '/chat',
           readAt: null,
           createdAt: { lte: message.createdAt },
