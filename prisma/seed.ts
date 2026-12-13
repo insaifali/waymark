@@ -6,7 +6,7 @@
  * Run: npm run db:seed   (safe to re-run: it wipes and recreates the two demo companies)
  */
 import { allToAll, DEFAULT_STATUSES, initialRanks } from '@waymark/core';
-import { getPrisma } from '@waymark/db';
+import { getPrisma, scoped } from '@waymark/db';
 import { config } from 'dotenv';
 
 config({ path: '.env.local', quiet: true });
@@ -105,7 +105,10 @@ async function createCompany(opts: {
       },
     });
   }
-  await prisma.project.update({ where: { id: project.id }, data: { nextIssueNumber: n } });
+  await prisma.project.update({
+    where: scoped(org.id, { id: project.id }),
+    data: { nextIssueNumber: n },
+  });
 
   // Project chat is created together with the project (Phase 9 does this in the same transaction).
   const channel = await prisma.chatChannel.create({

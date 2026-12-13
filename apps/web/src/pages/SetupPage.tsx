@@ -144,7 +144,7 @@ function WeekRail() {
     },
   ];
   return (
-    <div className="flex h-full flex-col gap-5">
+    <div className="flex min-h-full flex-col gap-5">
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-bold">
           {today.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}

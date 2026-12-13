@@ -142,102 +142,99 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
-/** App frame from the reference: rounded frame, white sidebar, top bar, content + right rail. */
 export function AppShell({ children, rail }: { children: ReactNode; rail?: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   return (
-    <div className="min-h-full p-0 md:p-6">
-      <div className="mx-auto flex min-h-[calc(100vh-3rem)] max-w-[1440px] flex-col overflow-hidden bg-bg md:rounded-[var(--radius-frame)] md:shadow-card">
-        <header className="flex h-16 items-center gap-3 border-b border-border bg-surface px-4 md:px-6">
+    <div className="flex h-dvh flex-col overflow-hidden bg-bg">
+      <header className="flex h-16 shrink-0 items-center gap-3 border-b border-border bg-surface px-4 md:px-6">
+        <button
+          type="button"
+          className="rounded-lg p-2 hover:bg-surface-2 lg:hidden"
+          aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen((o) => !o)}
+        >
+          {menuOpen ? <X size={20} aria-hidden /> : <Menu size={20} aria-hidden />}
+        </button>
+        <div className="w-[208px] shrink-0">
+          <Logo />
+        </div>
+        <label className="relative hidden max-w-md flex-1 md:block">
+          <span className="sr-only">Search</span>
+          <Search
+            size={16}
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-subtle"
+            aria-hidden
+          />
+          <input
+            type="search"
+            placeholder="Search issues, projects, people"
+            className="h-10 w-full rounded-xl bg-surface-2 pl-9 pr-3 text-sm placeholder:text-subtle"
+          />
+        </label>
+        <div className="ml-auto flex items-center gap-2 md:gap-3">
+          <ThemeToggle />
           <button
             type="button"
-            className="rounded-lg p-2 hover:bg-surface-2 lg:hidden"
-            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((o) => !o)}
+            aria-label="Settings"
+            className="hidden rounded-lg p-2 hover:bg-surface-2 sm:inline-flex"
           >
-            {menuOpen ? <X size={20} aria-hidden /> : <Menu size={20} aria-hidden />}
+            <Settings size={19} aria-hidden />
           </button>
-          <div className="w-[208px] shrink-0">
-            <Logo />
-          </div>
-          <label className="relative hidden max-w-md flex-1 md:block">
-            <span className="sr-only">Search</span>
-            <Search
-              size={16}
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-subtle"
+          <button
+            type="button"
+            aria-label="Notifications, 2 unread"
+            className="relative rounded-lg p-2 hover:bg-surface-2"
+          >
+            <Bell size={19} aria-hidden />
+            <span
+              className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-danger"
               aria-hidden
             />
-            <input
-              type="search"
-              placeholder="Search issues, projects, people"
-              className="h-10 w-full rounded-xl bg-surface-2 pl-9 pr-3 text-sm placeholder:text-subtle"
-            />
-          </label>
-          <div className="ml-auto flex items-center gap-2 md:gap-3">
-            <ThemeToggle />
-            <button
-              type="button"
-              aria-label="Settings"
-              className="hidden rounded-lg p-2 hover:bg-surface-2 sm:inline-flex"
-            >
-              <Settings size={19} aria-hidden />
-            </button>
-            <button
-              type="button"
-              aria-label="Notifications, 2 unread"
-              className="relative rounded-lg p-2 hover:bg-surface-2"
-            >
-              <Bell size={19} aria-hidden />
-              <span
-                className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-danger"
-                aria-hidden
-              />
-            </button>
-            <div className="hidden items-center gap-2 sm:flex">
-              <span className="text-sm font-semibold">Saif Ali</span>
-              <Avatar name="Saif Ali" size={36} />
-            </div>
-            <button
-              type="button"
-              className="hidden h-10 rounded-xl bg-ink px-4 font-semibold text-ink-fg xl:inline-flex xl:items-center"
-            >
-              Calendar
-            </button>
+          </button>
+          <div className="hidden items-center gap-2 sm:flex">
+            <span className="text-sm font-semibold">Saif Ali</span>
+            <Avatar name="Saif Ali" size={36} />
           </div>
-        </header>
-
-        <div className="flex flex-1">
-          <aside className="hidden w-[256px] shrink-0 border-r border-border bg-surface lg:block">
-            <Sidebar />
-          </aside>
-          {menuOpen && (
-            <div
-              className="fixed inset-0 z-40 lg:hidden"
-              role="dialog"
-              aria-modal="true"
-              aria-label="Menu"
-            >
-              <button
-                type="button"
-                aria-label="Close menu"
-                className="absolute inset-0 bg-black/40"
-                onClick={() => setMenuOpen(false)}
-              />
-              <aside className="absolute inset-y-0 left-0 w-[280px] bg-surface shadow-card">
-                <Sidebar onNavigate={() => setMenuOpen(false)} />
-              </aside>
-            </div>
-          )}
-          <main id="main" className="min-w-0 flex-1 p-4 md:p-6">
-            {children}
-          </main>
-          {rail && (
-            <aside className="hidden w-[320px] shrink-0 border-l border-border bg-surface p-5 xl:block">
-              {rail}
-            </aside>
-          )}
+          <button
+            type="button"
+            className="hidden h-10 rounded-xl bg-ink px-4 font-semibold text-ink-fg xl:inline-flex xl:items-center"
+          >
+            Calendar
+          </button>
         </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1">
+        <aside className="hidden w-[256px] shrink-0 border-r border-border bg-surface lg:block">
+          <Sidebar />
+        </aside>
+        {menuOpen && (
+          <div
+            className="fixed inset-0 z-40 lg:hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu"
+          >
+            <button
+              type="button"
+              aria-label="Close menu"
+              className="absolute inset-0 bg-black/40"
+              onClick={() => setMenuOpen(false)}
+            />
+            <aside className="absolute inset-y-0 left-0 w-[280px] bg-surface shadow-card">
+              <Sidebar onNavigate={() => setMenuOpen(false)} />
+            </aside>
+          </div>
+        )}
+        <main id="main" className="min-w-0 flex-1 overflow-y-auto p-4 md:p-6">
+          {children}
+        </main>
+        {rail && (
+          <aside className="hidden w-[320px] shrink-0 overflow-y-auto border-l border-border bg-surface p-5 xl:block">
+            {rail}
+          </aside>
+        )}
       </div>
     </div>
   );
