@@ -5,6 +5,7 @@
  *
  * Run: npm run db:seed   (safe to re-run: it wipes and recreates the two demo companies)
  */
+import { trails, type DemoCompany } from './demo';
 import { allToAll, DEFAULT_STATUSES, initialRanks } from '@waymark/core';
 import { getPrisma, scoped } from '@waymark/db';
 import { config } from 'dotenv';
@@ -12,23 +13,9 @@ import { config } from 'dotenv';
 config({ path: '.env.local', quiet: true });
 const prisma = getPrisma();
 
-const DEMO_SLUGS = ['lanka-trails', 'ceylon-build'];
+const DEMO_SLUGS = [trails.slug, 'ceylon-build'];
 
-async function createCompany(opts: {
-  name: string;
-  slug: string;
-  people: Array<{ name: string; email: string; role: 'owner' | 'admin' | 'member' | 'viewer' }>;
-  project: {
-    key: string;
-    name: string;
-    issues: Array<{
-      title: string;
-      type: 'story' | 'task' | 'bug';
-      status: number;
-      points: number | null;
-    }>;
-  };
-}) {
+async function createCompany(opts: DemoCompany) {
   const org = await prisma.organization.create({ data: { name: opts.name, slug: opts.slug } });
 
   const users = [];
@@ -141,27 +128,7 @@ async function createCompany(opts: {
 async function main() {
   await prisma.organization.deleteMany({ where: { slug: { in: DEMO_SLUGS } } });
 
-  await createCompany({
-    name: 'Lanka Trails Ltd',
-    slug: 'lanka-trails',
-    people: [
-      { name: 'Kamal Silva', email: 'kamal@lankatrails.example', role: 'owner' },
-      { name: 'Nimal Perera', email: 'nimal@lankatrails.example', role: 'admin' },
-      { name: 'Sara Fernando', email: 'sara@lankatrails.example', role: 'member' },
-      { name: 'Ravi Kumar', email: 'ravi@lankatrails.example', role: 'viewer' },
-    ],
-    project: {
-      key: 'LTW',
-      name: 'Lanka Trails Website',
-      issues: [
-        { title: 'Homepage hero redesign', type: 'story', status: 1, points: 5 },
-        { title: 'Booking form validation', type: 'task', status: 2, points: 3 },
-        { title: 'Tour detail page layout', type: 'story', status: 0, points: 8 },
-        { title: 'Fix broken gallery on mobile', type: 'bug', status: 3, points: 2 },
-        { title: 'Add Sinhala and Tamil language switch', type: 'story', status: 0, points: null },
-      ],
-    },
-  });
+  await createCompany(trails);
 
   await createCompany({
     name: 'Ceylon Build Co',

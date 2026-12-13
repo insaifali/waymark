@@ -15,4 +15,4 @@ Open **Privacy & account** in the sidebar. Owners can download company data, cha
 
 Use a disposable company. Sign in as a member in a second browser and check that company administration and audit entries stay hidden. Change the profile theme and refresh another signed-in session. Check Mailpit for test mail. Never use a live company to test irreversible cleanup.
 
-The local checks cover permission boundaries, confirmation, cancellation, retention, account removal and export throttling. A registry vulnerability check and the separate security playbook review remain outstanding.
+The local checks cover permission boundaries, confirmation, cancellation, retention, account removal and export throttling. The Phase 19 npm audit reported no known vulnerabilities. The separate security playbook review remains outstanding.

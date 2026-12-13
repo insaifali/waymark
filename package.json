@@ -32,7 +32,8 @@
     "postinstall": "prisma generate",
     "audit": "npm audit --audit-level=high",
     "upgrade:check": "npx npm-check-updates --workspaces --root --target minor",
-    "upgrade:latest": "npx npm-check-updates --workspaces --root --target minor -u && npm install && npm test && npm run typecheck"
+    "upgrade:latest": "npx npm-check-updates --workspaces --root --target minor -u && npm install && npm test && npm run typecheck",
+    "screenshots": "npm run build -w @waymark/web && tsx e2e/screenshots.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -44,6 +45,7 @@
     "eslint": "10.17.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "globals": "17.15.0",
+    "playwright-core": "1.66.0",
     "prettier": "3.10.2",
     "prisma": "7.10.1",
     "tsx": "4.23.16",
