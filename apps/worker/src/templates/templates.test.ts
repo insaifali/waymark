@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { escapeHtml, headerSafe, safeAppLink } from './escape';
-import { inviteEmail, issueAssignedEmail } from './index';
+import { inviteEmail, issueAssignedEmail, notificationEmail } from './index';
 
 describe('email templates', () => {
   it('escapes a malicious company name so it cannot inject a link', () => {
@@ -31,7 +31,7 @@ describe('email templates', () => {
       link: 'l',
       preferencesLink: 'p',
     });
-    expect(inv.html).not.toContain('unsubscribe');
+    expect(inv.html).not.toContain('Unsubscribe');
     const asg = issueAssignedEmail({
       companyName: 'X',
       actorName: 'A',
@@ -40,7 +40,7 @@ describe('email templates', () => {
       link: 'l',
       preferencesLink: 'p',
     });
-    expect(asg.html).toContain('unsubscribe');
+    expect(asg.html).toContain('Unsubscribe');
   });
   it('helpers', () => {
     expect(escapeHtml(`<'">&`)).toBe('&lt;&#39;&quot;&gt;&amp;');
@@ -50,4 +50,16 @@ describe('email templates', () => {
     );
     expect(() => safeAppLink('https://evil.example/x', 'http://localhost:5173')).toThrow();
   });
+});
+
+it('renders escaped activity summaries and rejects links with embedded credentials', () => {
+  const link = 'https://app.example/';
+  expect(() => safeAppLink('https://user@app.example/', link)).toThrow();
+  const message = notificationEmail(
+    { companyName: 'Test', link, preferencesLink: link + 'unsubscribe' },
+    'daily.digest',
+    { summary: '<img>', link },
+  );
+  expect(message.html).toContain('&lt;img&gt;');
+  expect(message.text).toContain('Unsubscribe');
 });

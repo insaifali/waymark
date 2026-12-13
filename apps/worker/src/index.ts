@@ -7,8 +7,9 @@ import { config } from 'dotenv';
 import { fileURLToPath } from 'node:url';
 import { PgBoss } from 'pg-boss';
 import { pino } from 'pino';
-import { routeCompanyMail } from '@waymark/core';
-import { JOBS, type CompanyMailJob } from './jobs';
+import { deliverCompanyMail } from './companyMail';
+import { openJob, scheduleMail } from '../../api/src/lib/mailQueue';
+import { JOBS } from './jobs';
 
 config({ path: fileURLToPath(new URL('../../../.env.local', import.meta.url)), quiet: true });
 
@@ -42,14 +43,14 @@ async function main() {
   await boss.work<EncryptedSecret>(JOBS.platformMail, async (jobs) => {
     for (const job of jobs) await sendAccountMail(job.data);
   });
-  await boss.work<CompanyMailJob>(JOBS.companyMail, async (jobs) => {
+  await boss.work<EncryptedSecret>(JOBS.companyMail, async (jobs) => {
     for (const job of jobs) {
-      // Phase 6: load MailConfig (scoped by job.data.organizationId), decide, send, write MailLog.
-      const decision = routeCompanyMail(null, new Date(job.data.queuedAt), new Date());
-      logger.info(
-        { jobId: job.id, template: job.data.template, decision },
-        'company mail job (stub)',
-      );
+      try {
+        const delay = await deliverCompanyMail(openJob(job.data, env), env);
+        if (delay) await scheduleMail(boss, job.data, delay);
+      } catch {
+        throw new Error('Company mail unavailable');
+      }
     }
   });
 

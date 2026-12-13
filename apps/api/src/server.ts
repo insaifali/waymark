@@ -1,3 +1,4 @@
+import { companyQueue } from './lib/mailQueue';
 import { PgBoss } from 'pg-boss';
 import { createAuth } from './auth';
 import { encryptSecret, parseKey } from './lib/crypto';
@@ -18,6 +19,8 @@ boss.on('error', () => logger.error('Account queue unavailable'));
 await boss.start();
 await boss.createQueue(JOBS.platformMail);
 await boss.createQueue(JOBS.testMail);
+await boss.createQueue(JOBS.companyMail);
+export const enqueueCompanyMail = companyQueue(boss, env);
 const auth = createAuth(env, async (mail) => {
   const payload = encryptSecret(JSON.stringify(mail), key, env.MAIL_ENCRYPTION_KEY_VERSION);
   if (

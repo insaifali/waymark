@@ -1,3 +1,4 @@
+import { Preferences, Unsubscribe } from './pages/Preferences';
 import { CompanyMail } from './pages/MailSettings';
 import { can } from '@waymark/core';
 import { useQuery } from '@tanstack/react-query';
@@ -46,16 +47,19 @@ function Workspace() {
   const admin = can(profile.orgRole, 'org.mail.manage');
   const setup = location.pathname === '/setup/mail';
   const mail = setup || location.pathname === '/settings/mail';
+  const preferences = location.pathname === '/settings/notifications';
   const members = location.pathname === '/members';
   return (
     <AppShell
       key={active?.membershipId}
       profile={profile}
       companies={companies}
-      rail={!mail && !create && !members && active ? <SetupRail /> : null}
+      rail={!preferences && !mail && !create && !members && active ? <SetupRail /> : null}
     >
       {active && admin && !create && !mail && <CompanyMail company={active} page="banner" />}
-      {create ? (
+      {preferences ? (
+        <Preferences />
+      ) : create ? (
         <CreateCompany first={!companies.length} />
       ) : !active ? (
         <p className="p-5">Choose a company from the top bar to continue.</p>
@@ -80,5 +84,6 @@ function Workspace() {
 }
 export function App() {
   const path = location.pathname;
+  if (path === '/unsubscribe') return <Unsubscribe />;
   return isAccountPath(path) ? <AccountPage path={path} /> : <Workspace />;
 }

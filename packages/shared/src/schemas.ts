@@ -1,4 +1,4 @@
-import { passwordChecks } from '@waymark/core';
+import { passwordChecks, editableEvents } from '@waymark/core';
 import { z } from 'zod';
 
 const id = z
@@ -254,3 +254,40 @@ export interface MailSettings {
   oauth: Record<keyof typeof oauthHosts, boolean>;
 }
 export const mailTestIdSchema = z.object({ id });
+
+export const preferenceChange = z.strictObject({
+  event: z.enum(editableEvents),
+  channel: z.enum(['email', 'inApp']),
+  enabled: z.boolean(),
+});
+export type PreferenceChange = z.infer<typeof preferenceChange>;
+export type PreferenceRow = { event: PreferenceChange['event']; email: boolean; inApp: boolean };
+export const unsubscribeBody = z.strictObject({
+  token: z
+    .string()
+    .max(1024)
+    .regex(/^[\w-]+\.[\w-]+$/),
+});
+export const unsubscribeClaims = z.strictObject({
+  userId: id,
+  event: z.enum(editableEvents),
+  expires: z.number().int(),
+});
+export const companyJob = z.strictObject({
+  id: z.uuid(),
+  organizationId: id,
+  recipientUserId: id.nullable(),
+  template: z.enum([...editableEvents, 'org.invited']),
+  queuedAt: z.iso.datetime(),
+  data: z.strictObject({
+    link: z.string().max(2048),
+    projectId: id.optional(),
+    channelId: id.optional(),
+    invitationId: id.optional(),
+    summary: z.string().max(8000).optional(),
+    actorName: z.string().max(160).optional(),
+    issueKey: z.string().max(64).optional(),
+    issueTitle: z.string().max(500).optional(),
+  }),
+});
+export type CompanyJob = z.infer<typeof companyJob>;

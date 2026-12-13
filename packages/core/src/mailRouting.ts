@@ -18,8 +18,8 @@ export function routeCompanyMail(
   now: Date,
 ): CompanyMailDecision {
   const ageDays = (now.getTime() - queuedAt.getTime()) / 86_400_000;
+  if (ageDays > HOLD_MAX_DAYS) return { action: 'DROP', reason: 'TOO_OLD' };
   if (!config || config.status !== 'VERIFIED') {
-    if (ageDays > HOLD_MAX_DAYS) return { action: 'DROP', reason: 'TOO_OLD' };
     if (!config) return { action: 'HOLD', reason: 'NO_CONFIG' };
     return { action: 'HOLD', reason: config.status === 'FAILING' ? 'FAILING' : 'UNVERIFIED' };
   }

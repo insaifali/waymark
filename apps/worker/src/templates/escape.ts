@@ -18,6 +18,12 @@ export function headerSafe(value: unknown, max = 200): string {
 /** Only http(s) links into our own app are allowed in templates. */
 export function safeAppLink(url: string, appOrigin: string): string {
   const u = new URL(url, appOrigin);
-  if (u.origin !== new URL(appOrigin).origin) throw new Error('Email links must point to the app');
+  if (
+    !['http:', 'https:'].includes(u.protocol) ||
+    u.username ||
+    u.password ||
+    u.origin !== new URL(appOrigin).origin
+  )
+    throw new Error('Email links must point to the app');
   return u.toString();
 }

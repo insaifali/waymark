@@ -73,13 +73,13 @@ Suppose a sprint has four issues worth 5, 3, 8 and unknown points. The 5 finishe
 
 ### Company email · mailRouting.ts
 
-| Function            | Worked example                                                                                                                                                                                                                                                                          |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `routeCompanyMail`  | Verified settings give SEND. Missing, failing or unverified settings give HOLD through day seven, then DROP. The current function checks age only for unverified or missing settings. When building the worker, cover mail verified after expiry so expired invites cannot be released. |
-| `classifySmtpError` | 535 means authentication failed. 550 is permanent. A temporary 450 response should be retried.                                                                                                                                                                                          |
-| `retryDelaySeconds` | Retry delays grow from 30 to 120 to 480 seconds. The worker must enforce the five-attempt cap.                                                                                                                                                                                          |
-| `overHourlyLimit`   | With a limit of 300, the next send is allowed at 299 and blocked at 300.                                                                                                                                                                                                                |
-| `needsReverify`     | Changing the host, provider, port, security mode, username, sender address or secret requires another test. Changing just the display name does not.                                                                                                                                    |
+| Function            | Worked example                                                                                                                                                                                                                   |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `routeCompanyMail`  | Verified settings give SEND. Missing, failing or unverified settings give HOLD through day seven, then DROP. Phase 6 checks expiry before verification so older messages stay dropped even after the company fixes its settings. |
+| `classifySmtpError` | 535 means authentication failed. 550 is permanent. A temporary 450 response should be retried.                                                                                                                                   |
+| `retryDelaySeconds` | Retry delays grow from 30 to 120 to 480 seconds. The worker must enforce the five-attempt cap.                                                                                                                                   |
+| `overHourlyLimit`   | With a limit of 300, the next send is allowed at 299 and blocked at 300.                                                                                                                                                         |
+| `needsReverify`     | Changing the host, provider, port, security mode, username, sender address or secret requires another test. Changing just the display name does not.                                                                             |
 
 ### Project chat · chat.ts
 

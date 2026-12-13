@@ -8,14 +8,6 @@ export const JOBS = {
   rankRebalance: 'rank.rebalance',
 } as const;
 
-export interface CompanyMailJob {
-  organizationId: string;
-  template: string;
-  recipientUserId: string;
-  data: Record<string, string | number | null>;
-  queuedAt: string;
-}
-
 export interface MailTestJob {
   organizationId: string;
   logId: string;

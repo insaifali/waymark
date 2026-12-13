@@ -1,6 +1,6 @@
 import type { CompanyChoice } from '@waymark/shared';
 import { CompanySwitcher } from '../pages/Companies';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   UsersRound,
   Bell,
@@ -33,6 +33,12 @@ const mainNav = [
   { label: 'My work', icon: ListChecks },
   { label: 'Chats', icon: MessagesSquare, badge: 3 },
   { label: 'Calendar', icon: CalendarDays },
+  {
+    label: 'Notifications',
+    icon: Bell,
+    href: '/settings/notifications',
+    active: location.pathname === '/settings/notifications',
+  },
 ];
 
 const projects = [
@@ -67,100 +73,124 @@ export function Logo() {
 }
 
 function Sidebar({ onNavigate, manageMail }: { onNavigate?: () => void; manageMail: boolean }) {
+  const list = useRef<HTMLDivElement>(null);
+  const end = useRef<HTMLSpanElement>(null);
+  const [moreBelow, setMoreBelow] = useState(false);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry) setMoreBelow(!entry.isIntersecting);
+      },
+      { root: list.current },
+    );
+    observer.observe(end.current!);
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <nav aria-label="Main" className="flex h-full flex-col gap-6 overflow-y-auto px-4 py-5">
-      <ul className="space-y-1">
-        {mainNav.map(({ label, icon: Icon, active, badge, href }) => (
-          <li key={label}>
-            <a
-              href={href ?? '#'}
-              onClick={onNavigate}
-              aria-current={active ? 'page' : undefined}
-              className={cn(
-                'flex h-11 items-center gap-3 rounded-xl px-3 font-semibold transition-colors',
-                active ? 'bg-ink text-ink-fg' : 'text-fg hover:bg-surface-2',
-              )}
-            >
-              <Icon size={18} aria-hidden />
-              <span className="flex-1">{label}</span>
-              {badge ? (
-                <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-primary-fg">
-                  {badge}
-                </span>
-              ) : null}
-            </a>
-          </li>
-        ))}
-        {manageMail && (
-          <li>
-            <a
-              href="/settings/mail"
-              aria-current={location.pathname === '/settings/mail' ? 'page' : undefined}
-              className="flex h-11 items-center gap-3 rounded-xl px-3 font-semibold hover:bg-surface-2 aria-[current=page]:bg-ink aria-[current=page]:text-ink-fg"
-            >
-              <Settings size={18} />
-              Settings <span className="text-xs">/ Mail</span>
-            </a>
-          </li>
+    <nav aria-label="Main" className="sidebar-panel relative flex h-full min-h-0 flex-col">
+      <div
+        ref={list}
+        className={cn(
+          'min-h-0 flex-1 scroll-pb-20 overflow-y-auto overscroll-contain',
+          moreBelow && 'sidebar-fade',
         )}
-      </ul>
+      >
+        <div className="relative flex flex-col gap-6 px-4 pb-20 pt-4 md:pt-6">
+          <ul className="space-y-1">
+            {mainNav.map(({ label, icon: Icon, active, badge, href }) => (
+              <li key={label}>
+                <a
+                  href={href ?? '#'}
+                  onClick={onNavigate}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    'flex h-11 items-center gap-3 rounded-xl px-3 font-semibold transition-colors',
+                    active ? 'bg-ink text-ink-fg' : 'text-fg hover:bg-surface-2',
+                  )}
+                >
+                  <Icon size={18} aria-hidden />
+                  <span className="flex-1">{label}</span>
+                  {badge ? (
+                    <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-primary-fg">
+                      {badge}
+                    </span>
+                  ) : null}
+                </a>
+              </li>
+            ))}
+            {manageMail && (
+              <li>
+                <a
+                  href="/settings/mail"
+                  aria-current={location.pathname === '/settings/mail' ? 'page' : undefined}
+                  className="flex h-11 items-center gap-3 rounded-xl px-3 font-semibold hover:bg-surface-2 aria-[current=page]:bg-ink aria-[current=page]:text-ink-fg"
+                >
+                  <Settings size={18} />
+                  Settings <span className="text-xs">/ Mail</span>
+                </a>
+              </li>
+            )}
+          </ul>
 
-      <div>
-        <div className="mb-2 flex items-center justify-between px-3 text-xs font-semibold uppercase tracking-wider text-muted">
-          Sample projects
-          <button
-            type="button"
-            aria-label="New project"
-            className="rounded-md p-1 hover:bg-surface-2"
-          >
-            <Plus size={16} aria-hidden />
-          </button>
-        </div>
-        <ul className="space-y-1">
-          {projects.map((p) => (
-            <li key={p.key}>
-              <a
-                href="#"
-                onClick={onNavigate}
-                className="flex h-10 items-center gap-3 rounded-xl px-3 font-medium hover:bg-surface-2"
+          <div>
+            <div className="mb-2 flex items-center justify-between px-3 text-xs font-semibold uppercase tracking-wider text-muted">
+              Sample projects
+              <button
+                type="button"
+                aria-label="New project"
+                className="rounded-md p-1 hover:bg-surface-2"
               >
-                <FolderKanban size={17} className="text-muted" aria-hidden />
-                <span className="flex-1 truncate">{p.name}</span>
-                <ChevronDown
-                  size={16}
-                  className={cn('text-muted', p.open ? '' : '-rotate-90')}
-                  aria-hidden
-                />
-              </a>
-              {p.open && (
-                <ul className="ml-9 mt-1 space-y-1 border-l border-border pl-3">
-                  {p.boards?.map((b) => (
-                    <li key={b}>
-                      <a
-                        href="#"
-                        onClick={onNavigate}
-                        className="flex h-8 items-center gap-2 rounded-lg px-2 text-[13px] text-muted hover:bg-surface-2 hover:text-fg"
-                      >
-                        <span className={cn('h-1.5 w-1.5 rounded-full', p.dot)} aria-hidden />
-                        {b}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </li>
-          ))}
-        </ul>
+                <Plus size={16} aria-hidden />
+              </button>
+            </div>
+            <ul className="space-y-1">
+              {projects.map((p) => (
+                <li key={p.key}>
+                  <a
+                    href="#"
+                    onClick={onNavigate}
+                    className="flex h-10 items-center gap-3 rounded-xl px-3 font-medium hover:bg-surface-2"
+                  >
+                    <FolderKanban size={17} className="text-muted" aria-hidden />
+                    <span className="flex-1 truncate">{p.name}</span>
+                    <ChevronDown
+                      size={16}
+                      className={cn('text-muted', p.open ? '' : '-rotate-90')}
+                      aria-hidden
+                    />
+                  </a>
+                  {p.open && (
+                    <ul className="ml-9 mt-1 space-y-1 border-l border-border pl-3">
+                      {p.boards?.map((b) => (
+                        <li key={b}>
+                          <a
+                            href="#"
+                            onClick={onNavigate}
+                            className="flex h-8 items-center gap-2 rounded-lg px-2 text-[13px] text-muted hover:bg-surface-2 hover:text-fg"
+                          >
+                            <span className={cn('h-1.5 w-1.5 rounded-full', p.dot)} aria-hidden />
+                            {b}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <span ref={end} aria-hidden className="absolute bottom-0 left-0 size-px" />
+        </div>
       </div>
 
-      <div className="mt-auto">
-        <button
-          type="button"
-          className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary font-semibold text-primary-fg hover:opacity-90"
-        >
-          <Plus size={18} aria-hidden /> New project
-        </button>
-      </div>
+      <button
+        type="button"
+        className="absolute inset-x-4 bottom-4 flex h-11 items-center justify-center gap-2 rounded-xl bg-primary font-semibold text-primary-fg hover:opacity-90"
+      >
+        <Plus size={18} aria-hidden /> New project
+      </button>
     </nav>
   );
 }
@@ -250,17 +280,13 @@ export function AppShell({
               <Settings size={19} aria-hidden />
             </a>
           )}
-          <button
-            type="button"
-            aria-label="Notifications, 2 unread"
-            className="relative hidden rounded-lg p-2 hover:bg-surface-2 sm:block"
+          <a
+            href="/settings/notifications"
+            aria-label="Notification preferences"
+            className="hidden rounded-lg p-2 hover:bg-surface-2 sm:block"
           >
             <Bell size={19} aria-hidden />
-            <span
-              className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-danger"
-              aria-hidden
-            />
-          </button>
+          </a>
           <div className="hidden max-w-52 border-l border-border pl-4 lg:block">
             <UserIdentity profile={profile} />
           </div>

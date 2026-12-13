@@ -1,13 +1,15 @@
-export type NotificationEvent =
-  | 'issue.assigned'
-  | 'issue.mentioned'
-  | 'issue.status_changed'
-  | 'issue.commented'
-  | 'issue.due_soon'
-  | 'sprint.started'
-  | 'sprint.completed'
-  | 'chat.mentioned'
-  | 'org.invited';
+export const editableEvents = [
+  'issue.assigned',
+  'issue.mentioned',
+  'issue.status_changed',
+  'issue.commented',
+  'issue.due_soon',
+  'sprint.started',
+  'sprint.completed',
+  'chat.mentioned',
+  'daily.digest',
+] as const;
+export type NotificationEvent = (typeof editableEvents)[number] | 'org.invited';
 
 export type Channel = 'inApp' | 'email';
 

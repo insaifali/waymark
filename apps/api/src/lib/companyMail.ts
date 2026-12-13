@@ -1,3 +1,4 @@
+import { retryMailTransaction } from './mailTransaction';
 import { createHmac } from 'node:crypto';
 import { getPrisma, scoped, type MailConfig } from '@waymark/db';
 import { needsReverify, REVERIFY_FIELDS } from '@waymark/core';
@@ -95,55 +96,57 @@ export function withCredential(
 export async function saveMail(orgId: string, userId: string, input: MailConfigInput, env: Env) {
   await checkTarget(input, env);
   const where = scoped(orgId, {});
-  await getPrisma().$transaction(
-    async (tx) => {
-      const row = await tx.mailConfig.findUnique({ where });
-      const full = withCredential(input, row, env);
-      const previous = row ? savedInput(row, env) : null;
-      const changed =
-        !previous || needsReverify(REVERIFY_FIELDS.filter((k) => previous[k] !== full[k]));
-      const proof = changed
-        ? await tx.mailLog.findFirst({
-            where: scoped(orgId, {
-              template: 'testEmail',
-              recipientUserId: userId,
-              jobId: transportId(orgId, full, env),
-              createdAt: {
-                gte: new Date(Math.max(Date.now() - 15 * 60000, row?.updatedAt.getTime() ?? 0)),
-              },
-            }),
-            orderBy: { createdAt: 'desc' },
-          })
-        : null;
-      const verified = proof?.status === 'SENT';
-      const { secret, ...fields } = full;
-      const keyVersion = env.MAIL_ENCRYPTION_KEY_VERSION;
-      const encrypted = secret
-        ? encryptSecret(secret, parseKey(env.MAIL_ENCRYPTION_KEY), keyVersion)
-        : { secretEncrypted: '', secretIv: '', secretTag: '', keyVersion };
-      const data = {
-        ...fields,
-        ...encrypted,
-        replyTo: fields.replyTo ?? null,
-        updatedById: userId,
-        ...(changed
-          ? {
-              status: verified ? ('VERIFIED' as const) : ('UNVERIFIED' as const),
-              lastVerifiedAt: verified ? proof.updatedAt : null,
-              lastErrorCode: null,
-            }
-          : {}),
-      };
-      await tx.mailConfig.upsert({ where, create: scoped(orgId, data), update: data });
-      await tx.organization.update({
-        where: { id: orgId },
-        data: { onboardingMailSkipped: false },
-      });
-      await tx.auditLog.create({
-        data: scoped(orgId, { actorId: userId, action: 'mail_config.updated' }),
-      });
-    },
-    { isolationLevel: 'Serializable' },
+  await retryMailTransaction(() =>
+    getPrisma().$transaction(
+      async (tx) => {
+        const row = await tx.mailConfig.findUnique({ where });
+        const full = withCredential(input, row, env);
+        const previous = row ? savedInput(row, env) : null;
+        const changed =
+          !previous || needsReverify(REVERIFY_FIELDS.filter((k) => previous[k] !== full[k]));
+        const proof = changed
+          ? await tx.mailLog.findFirst({
+              where: scoped(orgId, {
+                template: 'testEmail',
+                recipientUserId: userId,
+                jobId: transportId(orgId, full, env),
+                createdAt: {
+                  gte: new Date(Math.max(Date.now() - 15 * 60000, row?.updatedAt.getTime() ?? 0)),
+                },
+              }),
+              orderBy: { createdAt: 'desc' },
+            })
+          : null;
+        const verified = proof?.status === 'SENT';
+        const { secret, ...fields } = full;
+        const keyVersion = env.MAIL_ENCRYPTION_KEY_VERSION;
+        const encrypted = secret
+          ? encryptSecret(secret, parseKey(env.MAIL_ENCRYPTION_KEY), keyVersion)
+          : { secretEncrypted: '', secretIv: '', secretTag: '', keyVersion };
+        const data = {
+          ...fields,
+          ...encrypted,
+          replyTo: fields.replyTo ?? null,
+          updatedById: userId,
+          ...(changed
+            ? {
+                status: verified ? ('VERIFIED' as const) : ('UNVERIFIED' as const),
+                lastVerifiedAt: verified ? proof.updatedAt : null,
+                lastErrorCode: null,
+              }
+            : {}),
+        };
+        await tx.mailConfig.upsert({ where, create: scoped(orgId, data), update: data });
+        await tx.organization.update({
+          where: { id: orgId },
+          data: { onboardingMailSkipped: false },
+        });
+        await tx.auditLog.create({
+          data: scoped(orgId, { actorId: userId, action: 'mail_config.updated' }),
+        });
+      },
+      { isolationLevel: 'Serializable' },
+    ),
   );
 }
 

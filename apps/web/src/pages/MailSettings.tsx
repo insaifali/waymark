@@ -38,6 +38,15 @@ export function CompanyMail({
     staleTime: 0,
   });
   if (page === 'banner') {
+    if (query.data?.config?.status === 'FAILING' && query.data.config.lastErrorCode === 'auth')
+      return (
+        <p role="alert" className="mb-5 rounded-card border border-danger bg-surface p-4">
+          Company email sign-in failed. Delivery is paused.{' '}
+          <a href="/settings/mail" className="font-bold text-primary underline">
+            Review mail settings
+          </a>
+        </p>
+      );
     if (!query.data?.reminder || query.isError) return null;
     return (
       <div className="mb-5 flex items-center gap-3 rounded-card border border-primary/25 bg-primary-soft p-4">

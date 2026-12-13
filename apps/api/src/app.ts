@@ -1,3 +1,4 @@
+import { preferences, unsubscribe } from './routes/preferences';
 import { mailRoutes, type MailOptions } from './routes/mail';
 import { companies } from './routes/companies';
 import type { Auth } from './auth';
@@ -60,8 +61,10 @@ export function createApp({ webOrigin, checkDb, auth, mail }: AppOptions) {
     next();
   });
   if (auth) {
+    if (mail) app.post('/api/unsubscribe', writeLimiter, unsubscribe(mail.env));
     app.use('/api/auth', accountRoutes(auth));
     app.use('/api', writeLimiter, loadSession(auth), requireAuth);
+    app.use('/api/preferences', preferences);
     app.use('/api', companies);
     if (mail) app.use('/api/mail', mailRoutes(mail));
     app.get('/api/session', (req, res) => res.json(req.auth));

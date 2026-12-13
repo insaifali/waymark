@@ -1,9 +1,10 @@
-import { createTransport } from 'nodemailer';
+import { testEmail } from './templates';
+import { buildCompanyTransport } from './companyTransport';
 import { getPrisma, scoped } from '@waymark/db';
 import { can, classifySmtpError } from '@waymark/core';
 import { decryptSecret, parseKey } from '../../api/src/lib/crypto';
-import { checkTarget, parseMail, savedInput, transportId } from '../../api/src/lib/companyMail';
-import { exchange } from '../../api/src/lib/mailOAuth';
+import { parseMail, savedInput, transportId } from '../../api/src/lib/companyMail';
+
 import type { Env } from '../../api/src/env';
 import type { MailTestJob } from './jobs';
 
@@ -12,6 +13,7 @@ export async function sendTestMail({ organizationId: orgId, logId, draft }: Mail
   const where = scoped(orgId, { id: logId, template: 'testEmail', status: 'QUEUED' as const });
   const log = await db.mailLog.findFirst({ where });
   if (!log?.recipientUserId) return;
+  let providerMessageId: string | null = null;
   let success = false;
   let errorCode: string | null = null;
   try {
@@ -19,6 +21,7 @@ export async function sendTestMail({ organizationId: orgId, logId, draft }: Mail
       where: scoped(orgId, { userId: log.recipientUserId }),
       select: {
         role: true,
+        organization: { select: { name: true } },
         user: { select: { email: true, emailVerified: true, deletedAt: true } },
       },
     });
@@ -34,48 +37,19 @@ export async function sendTestMail({ organizationId: orgId, logId, draft }: Mail
     );
     const form = parseMail(fields);
     if (transportId(orgId, { ...form, secret }, env) !== log.jobId) throw new Error();
-    const local = form.port === 1025;
-    if (!local && env.NODE_ENV !== 'production') throw new Error();
-    const host = await checkTarget(form, env);
-    const auth = local
-      ? undefined
-      : form.provider === 'SMTP'
-        ? { user: form.username, pass: secret }
-        : {
-            type: 'OAuth2' as const,
-            user: form.username,
-            accessToken: (
-              await exchange(form.provider, env, {
-                grant_type: 'refresh_token',
-                refresh_token: secret,
-              })
-            ).access_token,
-          };
-    const transport = createTransport({
-      host,
-      port: form.port,
-      secure: form.secureMode === 'TLS',
-      requireTLS: !local && form.secureMode === 'STARTTLS',
-      ignoreTLS: local,
-      tls: { servername: form.host, minVersion: 'TLSv1.2' },
-      auth,
-      connectionTimeout: 10000,
-      greetingTimeout: 10000,
-      socketTimeout: 10000,
-      dnsTimeout: 10000,
-    });
+    const transport = await buildCompanyTransport(form, secret, env);
     try {
       await transport.verify();
-      const text =
-        'Your Waymark company mail settings work. You received this email because you requested a test in Settings > Mail.';
-      await transport.sendMail({
+      const result = await transport.sendMail({
+        ...testEmail({
+          companyName: admin.organization.name,
+          link: new URL('/settings/mail', env.WEB_ORIGIN).href,
+        }),
         from: { name: form.fromName, address: form.fromAddress },
         to: admin.user.email,
         replyTo: form.replyTo,
-        subject: 'Waymark company email test',
-        text,
-        html: '<h1>Waymark</h1><p>Your company email test succeeded.</p><p>You requested this test in Settings &gt; Mail.</p>',
       });
+      providerMessageId = result?.messageId ?? null;
       success = true;
     } finally {
       transport.close();
@@ -88,7 +62,7 @@ export async function sendTestMail({ organizationId: orgId, logId, draft }: Mail
   await db.$transaction(async (tx) => {
     await tx.mailLog.update({
       where,
-      data: { status: success ? 'SENT' : 'FAILED', errorCode, attempts: 1 },
+      data: { status: success ? 'SENT' : 'FAILED', errorCode, providerMessageId, attempts: 1 },
     });
     const row = await tx.mailConfig.findUnique({ where: scoped(orgId, {}) });
     if (row && log.jobId === transportId(orgId, savedInput(row, env), env)) {

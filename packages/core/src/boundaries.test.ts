@@ -79,3 +79,12 @@ it('handles lone senders, repeated handles and maximum size messages', () => {
   expect(core.normaliseChatBody('x'.repeat(4000)).ok).toBe(true);
   expect(core.normaliseChatBody('\u0000 ').ok).toBe(false);
 });
+
+it('allows digest opt-out but excludes invitations from editable preferences', () => {
+  expect(core.editableEvents).not.toContain('org.invited');
+  expect(
+    core.wants('a', 'daily.digest', 'email', [
+      { userId: 'a', event: 'daily.digest', email: false, inApp: true },
+    ]),
+  ).toBe(false);
+});

@@ -39,6 +39,8 @@ export async function exchange(provider: Provider, env: Env, fields: Record<stri
       ...fields,
     }),
   });
+  if (fields.grant_type === 'refresh_token' && [400, 401, 403].includes(response.status))
+    throw Object.assign(new Error('Mailbox authorization failed'), { code: 'EAUTH' });
   if (!response.ok) throw badRequest();
   return z
     .object({ access_token: z.string().min(1), refresh_token: z.string().min(1).optional() })

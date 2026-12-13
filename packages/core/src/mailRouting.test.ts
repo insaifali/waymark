@@ -64,3 +64,10 @@ it('only a recent dismissal hides the setup reminder', () => {
   expect(showMailReminder('FAILING', new Date(0), now)).toBe(true);
   expect(showMailReminder('UNVERIFIED', null, now)).toBe(true);
 });
+
+it('never releases expired mail even after verification', () => {
+  expect(
+    routeCompanyMail({ status: 'VERIFIED' }, new Date(now.getTime() - 7 * 86400000 - 1), now)
+      .action,
+  ).toBe('DROP');
+});

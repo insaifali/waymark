@@ -292,3 +292,11 @@ body {
     }
   }
 }
+
+.sidebar-panel {
+  background: linear-gradient(to top, var(--wm-primary-soft), transparent 8rem);
+}
+
+.sidebar-fade {
+  mask-image: linear-gradient(to bottom, black calc(100% - 88px), transparent calc(100% - 40px));
+}
