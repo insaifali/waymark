@@ -2,7 +2,7 @@
 
 Waymark helps teams plan work, track deadlines and discuss projects. Each company has its own workspace. Switch companies from the top bar and choose a project in the sidebar to open its board.
 
-[Set up Waymark locally](docs/DEVELOPMENT.md) · [Configure company email](docs/COMPANY-MAIL.md)
+Maintained by [Saif (@insaifali)](https://github.com/insaifali)
 
 ## Start your day
 
@@ -34,10 +34,16 @@ Open **Notifications** to manage alerts for project messages and mentions. Use *
 
 Company and project membership determine what you can access. Viewers cannot move issues. Owners can export company data and manage chat retention. Deleting your account removes access and anonymises your profile, but shared content can still contain details you typed. Keep secrets out of comments, chat and attachments.
 
+### Report a vulnerability
+
+Email [thesaifonline@gmail.com](mailto:thesaifonline@gmail.com) privately. Include the affected page or component, steps to reproduce the problem and its likely impact. Leave out passwords, tokens and personal data. Please avoid public GitHub issues for security reports.
+
 ## Technology
 
 Waymark uses TypeScript, React, Vite and Tailwind CSS for the interface, Express and Socket.IO for the API and live updates, and PostgreSQL with Prisma for storage. A worker handles mail and scheduled jobs. Vitest runs the tests and Playwright generates this guide’s images.
 
 ## Licence
 
-This private repository has no published licence. Contact the copyright holder for permission before reusing or distributing the code.
+© 2026 [Saif (@insaifali)](https://github.com/insaifali). All rights reserved.
+
+Reuse requires prior written permission. See the [licence](LICENSE) for details.
