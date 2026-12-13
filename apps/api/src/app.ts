@@ -1,3 +1,4 @@
+import { mailRoutes, type MailOptions } from './routes/mail';
 import { companies } from './routes/companies';
 import type { Auth } from './auth';
 import { accountRoutes, csrf } from './routes/accounts';
@@ -16,9 +17,10 @@ export interface AppOptions {
   webOrigin: string;
   checkDb: DbCheck;
   auth?: Auth;
+  mail?: MailOptions;
 }
 
-export function createApp({ webOrigin, checkDb, auth }: AppOptions) {
+export function createApp({ webOrigin, checkDb, auth, mail }: AppOptions) {
   const app = express();
   app.disable('x-powered-by');
   if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
@@ -61,6 +63,7 @@ export function createApp({ webOrigin, checkDb, auth }: AppOptions) {
     app.use('/api/auth', accountRoutes(auth));
     app.use('/api', writeLimiter, loadSession(auth), requireAuth);
     app.use('/api', companies);
+    if (mail) app.use('/api/mail', mailRoutes(mail));
     app.get('/api/session', (req, res) => res.json(req.auth));
   }
 

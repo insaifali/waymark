@@ -57,6 +57,8 @@ Open [Waymark](http://localhost:5173). Sign in as `kamal@lankatrails.example` or
 
 After sign-in, **API**, **Database** and **Live connection** should show Running. The setup cards are sample data. The first company membership becomes active on sign-in. An account with no company can sign in but has no company access.
 
+For company sender setup, see [Testing company email](docs/COMPANY-MAIL.md).
+
 To try a new account, use [Create account](http://localhost:5173/sign-up) with a fictional address. Open [Mailpit](http://localhost:8025), follow the verification link and press **Verify email**. Use **Forgot password?** to test a reset. Open the original message again if you reload a link before submitting it. Waymark removes the token from the address bar. The worker sends all development mail to local Mailpit. Sign-in, registration, verification and password requests share a limit of 10 per IP every 15 minutes. Sign-out has a separate limit of 30 per IP per minute.
 
 ## 3. Put it on GitHub (private)

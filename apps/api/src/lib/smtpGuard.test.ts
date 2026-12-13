@@ -70,3 +70,13 @@ describe('assertSafeSmtpTarget', () => {
     });
   });
 });
+
+it('limits port 1025 to explicit development loopback', async () => {
+  await expect(assertSafeSmtpTarget('localhost', 1025)).rejects.toBeTruthy();
+  await expect(
+    assertSafeSmtpTarget('smtp.example.test', 1025, { allowLocal: true }),
+  ).rejects.toBeTruthy();
+  await expect(assertSafeSmtpTarget('localhost', 1025, { allowLocal: true })).resolves.toEqual([
+    '127.0.0.1',
+  ]);
+});

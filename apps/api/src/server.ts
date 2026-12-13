@@ -17,6 +17,7 @@ const boss = new PgBoss({ connectionString: env.DATABASE_URL });
 boss.on('error', () => logger.error('Account queue unavailable'));
 await boss.start();
 await boss.createQueue(JOBS.platformMail);
+await boss.createQueue(JOBS.testMail);
 const auth = createAuth(env, async (mail) => {
   const payload = encryptSecret(JSON.stringify(mail), key, env.MAIL_ENCRYPTION_KEY_VERSION);
   if (
@@ -30,6 +31,19 @@ const auth = createAuth(env, async (mail) => {
 });
 const app = createApp({
   auth,
+  mail: {
+    env,
+    enqueue: async (job) => {
+      if (
+        !(await boss.send(JOBS.testMail, job, {
+          retryLimit: 0,
+          expireInSeconds: 60,
+          deleteAfterSeconds: 60,
+        }))
+      )
+        throw new Error('Queue unavailable');
+    },
+  },
   webOrigin: env.WEB_ORIGIN,
   checkDb: async () => {
     await prisma.$queryRaw`SELECT 1`;

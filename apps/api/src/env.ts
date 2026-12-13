@@ -20,6 +20,10 @@ const schema = z.object({
   MAIL_ENCRYPTION_KEY: z.string().default(''),
   MAIL_ENCRYPTION_KEY_VERSION: z.coerce.number().int().min(1).default(1),
   ALLOW_LOCAL_SMTP: bool,
+  GOOGLE_MAIL_CLIENT_ID: z.string().optional(),
+  GOOGLE_MAIL_CLIENT_SECRET: z.string().optional(),
+  MICROSOFT_MAIL_CLIENT_ID: z.string().optional(),
+  MICROSOFT_MAIL_CLIENT_SECRET: z.string().optional(),
 });
 
 export type Env = z.infer<typeof schema>;

@@ -1,7 +1,8 @@
+import { Select } from '../components/Select';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Building2, ChevronDown, UsersRound, UserMinus } from 'lucide-react';
+import { ArrowRight, Building2, UsersRound, UserMinus } from 'lucide-react';
 import { suggestCompanySlug, canManageMember, type OrgRole } from '@waymark/core';
 import {
   changeRoleSchema,
@@ -46,9 +47,10 @@ export function CompanySwitcher({ companies }: { companies: CompanyChoice[] }) {
           aria-hidden
           className="pointer-events-none absolute left-3 hidden text-primary sm:block"
         />
-        <select
+        <Select
           aria-label="Switch company"
-          className="h-full w-full cursor-pointer appearance-none truncate rounded-xl bg-transparent pr-7 pl-2 font-bold sm:pl-10"
+          wrapperClassName="h-full w-full"
+          className="h-full cursor-pointer rounded-xl bg-transparent pl-2 font-bold sm:pl-10"
           value={current?.membershipId ?? ''}
           disabled={busy}
           onChange={(e) => void choose(e.target.value)}
@@ -64,8 +66,7 @@ export function CompanySwitcher({ companies }: { companies: CompanyChoice[] }) {
             </option>
           ))}
           <option value="create">+ Create company</option>
-        </select>
-        <ChevronDown size={16} aria-hidden className="pointer-events-none absolute right-2" />
+        </Select>
       </label>
       {error && (
         <p
@@ -96,7 +97,7 @@ export function CreateCompany({ first }: { first: boolean }) {
     setBusy(true);
     try {
       await api('/api/companies', { method: 'POST', body: JSON.stringify(parsed.data) });
-      location.replace('/members');
+      location.replace('/setup/mail');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Please try again.');
       setBusy(false);
@@ -268,7 +269,7 @@ export function Members({ company }: { company: CompanyChoice }) {
                 </div>
                 {editable ? (
                   <div className="flex w-full items-center justify-between gap-3 sm:w-auto">
-                    <select
+                    <Select
                       aria-label={'Role for ' + m.name}
                       className="h-11 rounded-xl border border-border bg-surface-2 px-3 font-semibold capitalize"
                       value={m.role}
@@ -287,7 +288,7 @@ export function Members({ company }: { company: CompanyChoice }) {
                             {r}
                           </option>
                         ))}
-                    </select>
+                    </Select>
                     <button
                       disabled={busy}
                       onClick={() => setPending({ target: m, role: null })}

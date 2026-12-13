@@ -1,3 +1,4 @@
+import { showMailReminder } from './mailRouting';
 import { describe, expect, it } from 'vitest';
 import {
   classifySmtpError,
@@ -54,4 +55,12 @@ describe('errors and limits', () => {
     expect(needsReverify(['host'])).toBe(true);
     expect(needsReverify(['fromName', 'replyTo'])).toBe(false);
   });
+});
+
+it('only a recent dismissal hides the setup reminder', () => {
+  const now = new Date(7 * 86400000);
+  expect(showMailReminder('VERIFIED', null, now)).toBe(false);
+  expect(showMailReminder(null, new Date(1), now)).toBe(false);
+  expect(showMailReminder('FAILING', new Date(0), now)).toBe(true);
+  expect(showMailReminder('UNVERIFIED', null, now)).toBe(true);
 });

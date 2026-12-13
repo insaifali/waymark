@@ -19,7 +19,7 @@ import {
 import { ThemeToggle } from '../theme/ThemeToggle';
 import { cn } from '../lib/cn';
 import { Avatar } from './Avatar';
-import type { OrgRole } from '@waymark/core';
+import { can, type OrgRole } from '@waymark/core';
 import { api } from '../lib/api';
 
 const mainNav = [
@@ -66,7 +66,7 @@ export function Logo() {
   );
 }
 
-function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+function Sidebar({ onNavigate, manageMail }: { onNavigate?: () => void; manageMail: boolean }) {
   return (
     <nav aria-label="Main" className="flex h-full flex-col gap-6 overflow-y-auto px-4 py-5">
       <ul className="space-y-1">
@@ -91,6 +91,18 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             </a>
           </li>
         ))}
+        {manageMail && (
+          <li>
+            <a
+              href="/settings/mail"
+              aria-current={location.pathname === '/settings/mail' ? 'page' : undefined}
+              className="flex h-11 items-center gap-3 rounded-xl px-3 font-semibold hover:bg-surface-2 aria-[current=page]:bg-ink aria-[current=page]:text-ink-fg"
+            >
+              <Settings size={18} />
+              Settings <span className="text-xs">/ Mail</span>
+            </a>
+          </li>
+        )}
       </ul>
 
       <div>
@@ -188,6 +200,7 @@ export function AppShell({
   profile: Profile;
   companies: CompanyChoice[];
 }) {
+  const manageMail = can(profile.orgRole, 'org.mail.manage');
   const active = companies.some((c) => c.active);
   const [signOutFailed, setSignOutFailed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -228,13 +241,15 @@ export function AppShell({
         </label>
         <div className="ml-auto flex items-center gap-2 md:gap-3">
           <ThemeToggle />
-          <button
-            type="button"
-            aria-label="Settings"
-            className="hidden rounded-lg p-2 hover:bg-surface-2 sm:inline-flex"
-          >
-            <Settings size={19} aria-hidden />
-          </button>
+          {manageMail && (
+            <a
+              href="/settings/mail"
+              aria-label="Settings"
+              className="hidden rounded-lg p-2 hover:bg-surface-2 sm:inline-flex"
+            >
+              <Settings size={19} aria-hidden />
+            </a>
+          )}
           <button
             type="button"
             aria-label="Notifications, 2 unread"
@@ -280,7 +295,7 @@ export function AppShell({
       <div className="flex min-h-0 flex-1">
         {active && (
           <aside className="hidden w-[256px] shrink-0 border-r border-border bg-surface lg:block">
-            <Sidebar />
+            <Sidebar manageMail={manageMail} />
           </aside>
         )}
         {menuOpen && (
@@ -300,7 +315,7 @@ export function AppShell({
               <div className="border-b border-border p-5">
                 <UserIdentity profile={profile} />
               </div>
-              <Sidebar onNavigate={() => setMenuOpen(false)} />
+              <Sidebar manageMail={manageMail} onNavigate={() => setMenuOpen(false)} />
             </aside>
           </div>
         )}

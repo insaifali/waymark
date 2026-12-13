@@ -57,6 +57,7 @@ export async function assertSafeSmtpTarget(
   port: number,
   opts: { allowLocal?: boolean; lookup?: LookupFn } = {},
 ): Promise<string[]> {
+  if (opts.allowLocal && host === 'localhost' && port === 1025) return ['127.0.0.1'];
   if (!ALLOWED_SMTP_PORTS.includes(port)) throw new SmtpTargetError('port');
   const h = host.trim().toLowerCase();
   if (!/^[a-z0-9.-]{1,253}$/.test(h) && !isIP(h)) throw new SmtpTargetError('host');

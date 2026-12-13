@@ -62,3 +62,13 @@ export const REVERIFY_FIELDS = [
 export function needsReverify(changed: string[]): boolean {
   return changed.some((f) => (REVERIFY_FIELDS as readonly string[]).includes(f));
 }
+
+export function showMailReminder(
+  status: MailConfigStatus | null,
+  dismissed: Date | null,
+  now: Date,
+) {
+  return (
+    status !== 'VERIFIED' && (!dismissed || now.getTime() - dismissed.getTime() >= 7 * 86400000)
+  );
+}

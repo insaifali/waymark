@@ -56,6 +56,10 @@ export const createCompanySchema = z.object({
 export const mailProviderSchema = z.enum(['SMTP', 'GOOGLE_OAUTH2', 'MICROSOFT_OAUTH2']);
 export const MAIL_PORTS = [25, 465, 587, 2525] as const;
 
+export const oauthHosts = {
+  GOOGLE_OAUTH2: 'smtp.gmail.com',
+  MICROSOFT_OAUTH2: 'smtp.office365.com',
+} as const;
 export const mailConfigInputSchema = z
   .object({
     provider: mailProviderSchema,
@@ -67,17 +71,37 @@ export const mailConfigInputSchema = z
       .max(253)
       .regex(/^[a-z0-9.-]+$/, 'Enter a host name like smtp.yourcompany.com'),
     port: integerInput.refine(
-      (p) => (MAIL_PORTS as readonly number[]).includes(p),
+      (p) => p === 1025 || (MAIL_PORTS as readonly number[]).includes(p),
       'Use port 465, 587, 25 or 2525.',
     ),
     secureMode: z.enum(['TLS', 'STARTTLS']),
-    username: headerSafe(254),
+    username: headerSafe(254).or(z.literal('')),
     /** Empty/undefined = keep the saved secret. Never sent back to the browser. */
     secret: z.string().max(4096).optional(),
     fromName: headerSafe(100),
     fromAddress: email,
     replyTo: email.optional().or(z.literal('').transform(() => undefined)),
   })
+  .refine(
+    (v) =>
+      v.port === 1025
+        ? v.provider === 'SMTP' &&
+          v.host === 'localhost' &&
+          v.secureMode === 'STARTTLS' &&
+          !v.secret
+        : !!v.username,
+    { message: 'Enter your SMTP username. Port 1025 is reserved for local Mailpit.' },
+  )
+  .refine(
+    (v) =>
+      v.provider === 'SMTP' ||
+      (v.host === oauthHosts[v.provider] &&
+        v.port === 587 &&
+        v.secureMode === 'STARTTLS' &&
+        !v.secret &&
+        email.safeParse(v.username).success),
+    { message: 'Use your provider’s SMTP settings and authorize your mailbox.' },
+  )
   .refine((v) => !(v.port === 465 && v.secureMode !== 'TLS'), {
     message: 'Port 465 uses SSL/TLS.',
     path: ['secureMode'],
@@ -222,3 +246,11 @@ export interface MemberView {
   role: z.infer<typeof changeRoleSchema>['role'];
   self: boolean;
 }
+
+export interface MailSettings {
+  config: MailConfigView | null;
+  reminder: boolean;
+  local: boolean;
+  oauth: Record<keyof typeof oauthHosts, boolean>;
+}
+export const mailTestIdSchema = z.object({ id });

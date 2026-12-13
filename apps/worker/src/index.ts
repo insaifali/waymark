@@ -1,3 +1,6 @@
+import { loadEnv } from '../../api/src/env';
+import { sendTestMail } from './testMail';
+import type { MailTestJob } from './jobs';
 import { platformMailer } from './platform';
 import type { EncryptedSecret } from '../../api/src/lib/crypto';
 import { config } from 'dotenv';
@@ -23,6 +26,18 @@ async function main() {
   await boss.start();
   for (const name of Object.values(JOBS)) await boss.createQueue(name);
 
+  const env = loadEnv();
+  await boss.work<MailTestJob>(JOBS.testMail, async (jobs) => {
+    for (const job of jobs) {
+      try {
+        const result = await sendTestMail(job.data, env);
+        if (result && !result.success)
+          logger.warn({ errorCode: result.errorCode }, 'Company mail test failed');
+      } catch {
+        throw new Error('Mail test unavailable');
+      }
+    }
+  });
   const sendAccountMail = platformMailer(process.env);
   await boss.work<EncryptedSecret>(JOBS.platformMail, async (jobs) => {
     for (const job of jobs) await sendAccountMail(job.data);

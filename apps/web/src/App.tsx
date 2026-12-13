@@ -1,3 +1,5 @@
+import { CompanyMail } from './pages/MailSettings';
+import { can } from '@waymark/core';
 import { useQuery } from '@tanstack/react-query';
 import { AppShell, type Profile } from './components/AppShell';
 import { SetupPage, SetupRail } from './pages/SetupPage';
@@ -41,18 +43,33 @@ function Workspace() {
   const { profile, companies } = session.data;
   const active = companies.find((c) => c.active);
   const create = location.pathname === '/create-company' || !companies.length;
+  const admin = can(profile.orgRole, 'org.mail.manage');
+  const setup = location.pathname === '/setup/mail';
+  const mail = setup || location.pathname === '/settings/mail';
   const members = location.pathname === '/members';
   return (
     <AppShell
       key={active?.membershipId}
       profile={profile}
       companies={companies}
-      rail={!create && !members && active ? <SetupRail /> : null}
+      rail={!mail && !create && !members && active ? <SetupRail /> : null}
     >
+      {active && admin && !create && !mail && <CompanyMail company={active} page="banner" />}
       {create ? (
         <CreateCompany first={!companies.length} />
       ) : !active ? (
         <p className="p-5">Choose a company from the top bar to continue.</p>
+      ) : mail ? (
+        admin && (!setup || profile.orgRole === 'owner') ? (
+          <CompanyMail company={active} page={setup ? 'setup' : 'settings'} />
+        ) : (
+          <p>
+            Page unavailable.{' '}
+            <a href="/" className="text-primary">
+              Return home
+            </a>
+          </p>
+        )
       ) : members ? (
         <Members key={active.membershipId} company={active} />
       ) : (

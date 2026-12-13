@@ -73,3 +73,21 @@ it('accepts form port strings but rejects arrays and non-decimal values', () => 
   for (const port of [[587], '0x24b', true])
     expect(mailConfigInputSchema.safeParse({ ...goodMail, port }).success).toBe(false);
 });
+
+it('restricts development port and binds OAuth to its provider', () => {
+  const local = { ...goodMail, host: 'localhost', port: 1025, username: '' };
+  expect(mailConfigInputSchema.safeParse(local).success).toBe(true);
+  expect(mailConfigInputSchema.safeParse({ ...local, host: 'smtp.example.test' }).success).toBe(
+    false,
+  );
+  expect(mailConfigInputSchema.safeParse({ ...goodMail, provider: 'GOOGLE_OAUTH2' }).success).toBe(
+    false,
+  );
+  expect(
+    mailConfigInputSchema.safeParse({
+      ...goodMail,
+      provider: 'GOOGLE_OAUTH2',
+      host: 'smtp.gmail.com',
+    }).success,
+  ).toBe(true);
+});
