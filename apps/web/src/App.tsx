@@ -1,3 +1,4 @@
+import { Projects } from './pages/Projects';
 import { JoinCompany, IncomingInvitations } from './pages/Invitations';
 import { Preferences, Unsubscribe } from './pages/Preferences';
 import { CompanyMail } from './pages/MailSettings';
@@ -5,16 +6,7 @@ import { can } from '@waymark/core';
 import { useQuery } from '@tanstack/react-query';
 import { AppShell, type Profile } from './components/AppShell';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router';
-import {
-  Home,
-  MyWork,
-  Chats,
-  ProjectPage,
-  QuickFind,
-  WeekRail,
-  NewProject,
-  NotFound,
-} from './pages/Workspace';
+import { Home, MyWork, Chats, ProjectPage, QuickFind, WeekRail, NotFound } from './pages/Workspace';
 import { AccountPage, isAccountPath } from './pages/AccountPage';
 import { CreateCompany, Members } from './pages/Companies';
 import type { CompanyChoice, InvitationSummary, WorkspaceProject } from '@waymark/shared';
@@ -65,6 +57,11 @@ function Workspace() {
 
   const admin = can(profile.orgRole, 'org.mail.manage');
   const create = can(profile.orgRole, 'project.create');
+  const projectProps = {
+    manage: can(profile.orgRole, 'project.members.manage'),
+    create,
+    membershipId: active?.membershipId ?? '',
+  };
   const home = pathname === '/';
   const rail =
     active && ['/', '/my-work'].includes(pathname) ? <WeekRail projects={projects} /> : null;
@@ -129,7 +126,15 @@ function Workspace() {
               }
             />
             <Route path="/search" element={<QuickFind projects={projects} />} />
-            <Route path="/projects/new" element={create ? <NewProject /> : unavailable} />
+            <Route path="/projects" element={<Projects {...projectProps} mode="list" />} />
+            <Route
+              path="/projects/new"
+              element={create ? <Projects {...projectProps} mode="new" /> : unavailable}
+            />
+            <Route
+              path="/projects/:key/settings"
+              element={<Projects {...projectProps} mode="settings" />}
+            />
             <Route
               path="/projects/:key/:view"
               element={<ProjectPage projects={projects} manage={admin} />}

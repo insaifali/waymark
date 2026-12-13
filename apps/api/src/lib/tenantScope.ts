@@ -14,6 +14,7 @@ export async function tenantScope(
   const member = scoped(orgId, { userId });
   if (!(await db.member.findFirst({ where: member, select: { id: true } }))) throw notFound();
   const projectAccess = scoped(orgId, {
+    archivedAt: null,
     members: { some: member },
     organization: { members: { some: member } },
   });

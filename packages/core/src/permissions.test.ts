@@ -46,3 +46,11 @@ it('keeps the acting owner in place and protects owners from admins', () => {
   expect(canManageMember('owner', 'member', false, 'owner')).toBe(true);
   expect(canManageMember('member', 'viewer', false, null)).toBe(false);
 });
+
+it('allows members to create projects while reserving management for owners and admins', () => {
+  for (const role of ['owner', 'admin', 'member', 'viewer'] as const) {
+    expect(can(role, 'project.create')).toBe(role !== 'viewer');
+    for (const action of ['project.update', 'project.members.manage', 'project.delete'] as const)
+      expect(canInProject(role, true, action)).toBe(role === 'owner' || role === 'admin');
+  }
+});

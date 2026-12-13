@@ -68,7 +68,7 @@ function ProjectBranch({
       </Button>
       {expanded && (
         <ul className="ml-5 border-l border-border pl-3">
-          {['Board', 'Backlog', ...(project.chat ? ['Chat'] : [])].map((label, i) => (
+          {['Board', 'Backlog', ...(project.chat ? ['Chat'] : []), 'Settings'].map((label, i) => (
             <li key={label}>
               <NavLink
                 onClick={onNavigate}
@@ -76,7 +76,10 @@ function ProjectBranch({
                 className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-muted hover:bg-surface-2 aria-[current=page]:bg-primary-soft aria-[current=page]:font-bold aria-[current=page]:text-primary"
               >
                 <span
-                  className={cn('size-2 rounded-full', ['bg-pink', 'bg-blue', 'bg-green'][i])}
+                  className={cn(
+                    'size-2 rounded-full',
+                    label === 'Settings' ? 'bg-orange' : ['bg-pink', 'bg-blue', 'bg-green'][i],
+                  )}
                 />
                 {label}
               </NavLink>
@@ -128,7 +131,7 @@ function Sidebar({ onNavigate, manageMail, projects, create }: Navigation) {
       <div
         ref={list}
         className={cn(
-          'sidebar-links min-h-0 flex-1 scroll-pb-20 overflow-y-auto overscroll-contain',
+          'sidebar-links min-h-0 flex-1 scroll-pb-20 overflow-y-auto overscroll-y-none',
           moreBelow && 'sidebar-fade',
         )}
       >
@@ -167,7 +170,16 @@ function Sidebar({ onNavigate, manageMail, projects, create }: Navigation) {
           </ul>
           <section>
             <div className="flex min-h-11 items-center justify-between pl-3">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">Projects</h2>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">
+                <NavLink
+                  onClick={onNavigate}
+                  to="/projects"
+                  end
+                  className="inline-flex min-h-11 items-center gap-2 hover:text-primary aria-[current=page]:text-primary"
+                >
+                  Projects <ChevronDown className="-rotate-90" size={14} />
+                </NavLink>
+              </h2>
               {create && (
                 <Link
                   onClick={onNavigate}
@@ -397,7 +409,7 @@ export function AppShell({
         <main
           key={pathname}
           id="main"
-          className="min-w-0 flex-1 overflow-y-auto p-4 [overflow-wrap:anywhere] md:p-6"
+          className="relative min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-none p-4 [overflow-wrap:anywhere] md:p-6"
         >
           {children}
           {rail && (
@@ -405,7 +417,7 @@ export function AppShell({
           )}
         </main>
         {rail && (
-          <aside className="hidden w-[320px] shrink-0 overflow-y-auto border-l border-border bg-surface p-5 xl:block">
+          <aside className="hidden w-[320px] shrink-0 overflow-y-auto overscroll-y-none border-l border-border bg-surface p-5 xl:block">
             {rail}
           </aside>
         )}

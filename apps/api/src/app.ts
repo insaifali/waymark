@@ -1,3 +1,4 @@
+import { projects } from './routes/projects';
 import { workspace } from './routes/workspace';
 import { inviteRoutes } from './routes/invites';
 import { preferences, unsubscribe } from './routes/preferences';
@@ -69,6 +70,7 @@ export function createApp({ webOrigin, checkDb, auth, mail }: AppOptions) {
     app.use('/api/preferences', preferences);
     app.use('/api', companies);
     app.use('/api/workspace', workspace);
+    app.use('/api/projects', projects);
     app.use('/api/invites', inviteRoutes(auth.invitations));
     if (mail) app.use('/api/mail', mailRoutes(mail));
     app.get('/api/session', (req, res) => res.json(req.auth));

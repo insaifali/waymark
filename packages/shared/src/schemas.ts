@@ -332,3 +332,16 @@ export interface WorkspaceIssue {
   watchers: number;
   attachments: number;
 }
+
+export const projectSettingsSchema = createProjectSchema.omit({ key: true }).strict();
+export const projectParams = membershipSchema.extend({ projectId: id });
+export const projectMemberSchema = z.strictObject({ memberId: id });
+export const projectArchiveSchema = z.strictObject({ archived: z.boolean() });
+export type ProjectDirectoryEntry = {
+  id: string;
+  key: string;
+  name: string;
+  description: string | null;
+  archived: boolean;
+  members: { memberId: string; name: string; role: 'lead' | 'member' | 'viewer' }[];
+};

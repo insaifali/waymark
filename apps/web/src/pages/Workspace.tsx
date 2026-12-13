@@ -171,7 +171,10 @@ function SprintHeader({ project, manage }: { project: Project; manage: boolean }
       </div>
       <AvatarStack names={project.members} />
       {manage && (
-        <Link className={buttonVariants('secondary')} to="/members#invite">
+        <Link
+          className={buttonVariants('secondary')}
+          to={'/projects/' + project.key + '/settings#team'}
+        >
           <Plus size={16} />
           Add member
         </Link>
@@ -307,7 +310,7 @@ export function ProjectPage({ projects, manage }: Data & { manage: boolean }) {
     <section className="space-y-5">
       <h1 className="break-words text-2xl font-bold">{p.name}</h1>
       <div className="flex flex-wrap gap-2">
-        {['board', 'backlog', ...(p.chat ? ['chat'] : [])].map((tab) => (
+        {['board', 'backlog', ...(p.chat ? ['chat'] : []), 'settings'].map((tab) => (
           <Link
             key={tab}
             className={cn(buttonVariants(tab === view ? 'default' : 'ghost'), 'capitalize')}
@@ -335,21 +338,6 @@ export function ProjectPage({ projects, manage }: Data & { manage: boolean }) {
         </>
       )}
     </section>
-  );
-}
-export function NewProject() {
-  return (
-    <Card className="max-w-xl p-6">
-      <FolderKanban size={26} className="text-primary" />
-      <h1 className={title}>New project</h1>
-      <CardDescription>
-        Project creation is coming in the next update. You can still browse your existing projects
-        from the sidebar.
-      </CardDescription>
-      <Link className={link} to="/">
-        Return home
-      </Link>
-    </Card>
   );
 }
 export function QuickFind({ projects }: Data) {
