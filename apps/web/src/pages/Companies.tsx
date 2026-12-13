@@ -63,7 +63,11 @@ export function CompanySwitcher({ companies }: { companies: CompanyChoice[] }) {
           )}
           {companies.map((c) => (
             <option key={c.membershipId} value={c.membershipId}>
-              {c.name} · {c.slug}
+              {companies.some(
+                (other) => other.name === c.name && other.membershipId !== c.membershipId,
+              )
+                ? c.name + ' · ' + c.slug
+                : c.name}
             </option>
           ))}
           <option value="create">+ Create company</option>
@@ -264,7 +268,7 @@ export function Members({ company }: { company: CompanyChoice }) {
             const editable = actor && canManageMember(actor.role, m.role, m.self, null);
             return (
               <li key={m.id} className="flex flex-wrap items-center gap-3 p-4 sm:p-5">
-                <Avatar name={m.name} size={40} className="bg-primary-soft text-primary" />
+                <Avatar name={m.name} size={40} />
                 <div className="min-w-0 flex-1 basis-36">
                   <p className="break-words font-bold">
                     {m.name}

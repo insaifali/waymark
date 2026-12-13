@@ -1,6 +1,12 @@
 import { cn } from '../lib/cn';
 
-const tones = ['bg-pink', 'bg-green', 'bg-blue', 'bg-orange', 'bg-purple'];
+const tones = [
+  'bg-[color-mix(in_srgb,var(--wm-accent-pink)_15%,var(--wm-surface))] text-rose-ink',
+  'bg-[color-mix(in_srgb,var(--wm-accent-green)_15%,var(--wm-surface))] text-success',
+  'bg-[color-mix(in_srgb,var(--wm-accent-blue)_15%,var(--wm-surface))] text-sky-ink',
+  'bg-[color-mix(in_srgb,var(--wm-accent-orange)_20%,var(--wm-surface))] text-amber-ink',
+  'bg-primary-soft text-primary',
+];
 
 function initials(name: string) {
   return name
@@ -31,7 +37,7 @@ export function Avatar({
     <span
       title={name}
       className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white ring-2 ring-surface',
+        'inline-flex shrink-0 items-center justify-center rounded-full font-extrabold ring-2 ring-surface',
         toneFor(name),
         className,
       )}
@@ -56,8 +62,8 @@ export function AvatarStack({
   const extra = names.length - shown.length;
   return (
     <span className="flex items-center -space-x-1.5">
-      {shown.map((n) => (
-        <Avatar key={n} name={n} size={size} />
+      {shown.map((n, i) => (
+        <Avatar key={n + i} name={n} size={size} />
       ))}
       {extra > 0 && (
         <span

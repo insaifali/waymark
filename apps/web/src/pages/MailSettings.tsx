@@ -49,13 +49,20 @@ export function CompanyMail({
       );
     if (!query.data?.reminder || query.isError) return null;
     return (
-      <div className="mb-5 flex items-center gap-3 rounded-card border border-primary/25 bg-primary-soft p-4">
-        <Mail size={20} className="shrink-0 text-primary" aria-hidden />
+      <div className="mb-5 flex items-center gap-3 rounded-card border border-orange/35 bg-orange/10 p-4">
+        <Mail
+          size={36}
+          className="shrink-0 rounded-xl bg-orange/20 p-2 text-amber-ink"
+          aria-hidden
+        />
         <div className="flex-1">
           <p className="font-bold">Company email needs verification</p>
           <p className="mt-1 text-sm">
             Invitations and project emails are on hold.{' '}
-            <a className="font-bold text-primary underline" href="/settings/mail">
+            <a
+              className="font-bold text-amber-ink underline underline-offset-2"
+              href="/settings/mail"
+            >
               Set up mail
             </a>
           </p>

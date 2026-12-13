@@ -22,7 +22,8 @@ afterAll(async () => {
   await db.$disconnect();
 });
 it('requires a session and trusted origin', async () => {
-  for (const path of ['/api/companies', '/api/members']) await client.get(path).expect(401);
+  for (const path of ['/api/companies', '/api/members', '/api/workspace/unknown'])
+    await client.get(path).expect(401);
   await client.post('/api/companies').send({}).expect(403);
 });
 it('creates, switches and manages only the active company', async () => {
@@ -88,6 +89,13 @@ it('creates, switches and manages only the active company', async () => {
     const project = await db.project.create({
       data: scoped(orgId, { key: 'TM', name: 'Test project' }),
     });
+    const nav = 'workspace/' + choices[0].membershipId;
+    await get('workspace/' + foreign.id).expect(404);
+    await get(nav).query({ organizationId: other.auth.orgId }).expect(200, []);
+    await db.projectMember.create({ data: scoped(orgId, { userId, projectId: project.id }) });
+    expect((await get(nav).expect(200)).body).toMatchObject([
+      { key: 'TM', chat: false, issues: [] },
+    ]);
     const chat = await db.chatChannel.create({ data: scoped(orgId, { projectId: project.id }) });
     const access = scoped(orgId, { userId: other.auth.userId });
     await db.projectMember.create({ data: { ...access, projectId: project.id } });
@@ -103,6 +111,8 @@ it('creates, switches and manages only the active company', async () => {
       data: scoped(other.auth.orgId, { userId, role: 'viewer' as const }),
     });
     await post('companies/switch').send({ membershipId: second.id }).expect(204);
+    await get(nav).expect(404);
+    await get('workspace/' + second.id).expect(200, []);
     expect((await get('session')).body).toMatchObject({
       orgId: other.auth.orgId,
       orgRole: 'viewer',

@@ -1,4 +1,6 @@
-import type { CompanyChoice } from '@waymark/shared';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router';
+import { Button, buttonVariants } from './ui/button';
+import type { CompanyChoice, WorkspaceProject } from '@waymark/shared';
 import { CompanySwitcher } from '../pages/Companies';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
@@ -23,35 +25,68 @@ import { can, type OrgRole } from '@waymark/core';
 import { api } from '../lib/api';
 
 const mainNav = [
-  { label: 'Home', icon: Home, href: '/', active: location.pathname === '/' },
-  {
-    label: 'Members',
-    icon: UsersRound,
-    href: '/members',
-    active: location.pathname === '/members',
-  },
-  { label: 'My work', icon: ListChecks },
-  { label: 'Chats', icon: MessagesSquare, badge: 3 },
-  { label: 'Calendar', icon: CalendarDays },
-  {
-    label: 'Notifications',
-    icon: Bell,
-    href: '/settings/notifications',
-    active: location.pathname === '/settings/notifications',
-  },
+  { label: 'Home', icon: Home, to: '/' },
+  { label: 'My work', icon: ListChecks, to: '/my-work' },
+  { label: 'Chats', icon: MessagesSquare, to: '/chats' },
+  { label: 'Calendar', icon: CalendarDays, to: '/calendar' },
+  { label: 'Members', icon: UsersRound, to: '/members' },
+  { label: 'Notifications', icon: Bell, to: '/settings/notifications' },
+  { label: 'Settings / Mail', icon: Settings, to: '/settings/mail' },
+  { label: 'Search', icon: Search, to: '/search' },
 ];
-
-const projects = [
-  {
-    key: 'LTW',
-    name: 'Lanka Trails Website',
-    dot: 'bg-pink',
-    open: true,
-    boards: ['Board', 'Backlog', 'Chat'],
-  },
-  { key: 'MOB', name: 'Mobile App', dot: 'bg-blue' },
-  { key: 'OPS', name: 'Operations', dot: 'bg-green' },
-];
+interface Navigation {
+  projects: WorkspaceProject[];
+  manageMail: boolean;
+  create: boolean;
+  onNavigate?: () => void;
+}
+function ProjectBranch({
+  project,
+  onNavigate,
+}: {
+  project: WorkspaceProject;
+  onNavigate?: () => void;
+}) {
+  const base = '/projects/' + project.key + '/';
+  const active = useLocation().pathname.startsWith(base);
+  const [expanded, setExpanded] = useState(active);
+  return (
+    <li>
+      <Button
+        variant="ghost"
+        className={cn('w-full gap-3 px-3', active && 'text-primary')}
+        aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}
+      >
+        <FolderKanban size={17} className="shrink-0 text-sky-ink" aria-hidden />
+        <span className="flex-1 truncate text-left">{project.name}</span>
+        <ChevronDown
+          size={16}
+          className={cn('shrink-0 text-muted', !expanded && '-rotate-90')}
+          aria-hidden
+        />
+      </Button>
+      {expanded && (
+        <ul className="ml-5 border-l border-border pl-3">
+          {['Board', 'Backlog', ...(project.chat ? ['Chat'] : [])].map((label, i) => (
+            <li key={label}>
+              <NavLink
+                onClick={onNavigate}
+                to={base + label.toLowerCase()}
+                className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-muted hover:bg-surface-2 aria-[current=page]:bg-primary-soft aria-[current=page]:font-bold aria-[current=page]:text-primary"
+              >
+                <span
+                  className={cn('size-2 rounded-full', ['bg-pink', 'bg-blue', 'bg-green'][i])}
+                />
+                {label}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
 
 export function Logo() {
   return (
@@ -72,7 +107,7 @@ export function Logo() {
   );
 }
 
-function Sidebar({ onNavigate, manageMail }: { onNavigate?: () => void; manageMail: boolean }) {
+function Sidebar({ onNavigate, manageMail, projects, create }: Navigation) {
   const list = useRef<HTMLDivElement>(null);
   const end = useRef<HTMLSpanElement>(null);
   const [moreBelow, setMoreBelow] = useState(false);
@@ -99,98 +134,75 @@ function Sidebar({ onNavigate, manageMail }: { onNavigate?: () => void; manageMa
       >
         <div className="relative flex flex-col gap-6 px-4 pb-20 pt-4 md:pt-6">
           <ul className="space-y-1">
-            {mainNav.map(({ label, icon: Icon, active, badge, href }) => (
-              <li key={label}>
-                <a
-                  href={href ?? '#'}
-                  onClick={onNavigate}
-                  aria-current={active ? 'page' : undefined}
-                  className={cn(
-                    'flex h-11 items-center gap-3 rounded-xl px-3 font-semibold transition-colors',
-                    active ? 'bg-ink text-ink-fg' : 'text-fg hover:bg-surface-2',
-                  )}
-                >
-                  <Icon size={18} aria-hidden />
-                  <span className="flex-1">{label}</span>
-                  {badge ? (
-                    <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-primary-fg">
-                      {badge}
-                    </span>
-                  ) : null}
-                </a>
-              </li>
-            ))}
-            {manageMail && (
-              <li>
-                <a
-                  href="/settings/mail"
-                  aria-current={location.pathname === '/settings/mail' ? 'page' : undefined}
-                  className="flex h-11 items-center gap-3 rounded-xl px-3 font-semibold hover:bg-surface-2 aria-[current=page]:bg-ink aria-[current=page]:text-ink-fg"
-                >
-                  <Settings size={18} />
-                  Settings <span className="text-xs">/ Mail</span>
-                </a>
-              </li>
-            )}
-          </ul>
-
-          <div>
-            <div className="mb-2 flex items-center justify-between px-3 text-xs font-semibold uppercase tracking-wider text-muted">
-              Sample projects
-              <button
-                type="button"
-                aria-label="New project"
-                className="rounded-md p-1 hover:bg-surface-2"
-              >
-                <Plus size={16} aria-hidden />
-              </button>
-            </div>
-            <ul className="space-y-1">
-              {projects.map((p) => (
-                <li key={p.key}>
-                  <a
-                    href="#"
+            {mainNav
+              .filter((item) => manageMail || item.icon !== Settings)
+              .map(({ label, icon: Icon, to }) => (
+                <li key={to} className={Icon === Search ? 'xl:hidden' : undefined}>
+                  <NavLink
+                    end
+                    to={to}
                     onClick={onNavigate}
-                    className="flex h-10 items-center gap-3 rounded-xl px-3 font-medium hover:bg-surface-2"
+                    className={({ isActive }) =>
+                      cn(
+                        'flex h-11 items-center gap-3 rounded-xl px-3 font-semibold',
+                        isActive ? 'bg-ink text-ink-fg' : 'hover:bg-surface-2',
+                      )
+                    }
                   >
-                    <FolderKanban size={17} className="text-muted" aria-hidden />
-                    <span className="flex-1 truncate">{p.name}</span>
-                    <ChevronDown
-                      size={16}
-                      className={cn('text-muted', p.open ? '' : '-rotate-90')}
+                    <Icon
+                      size={18}
                       aria-hidden
+                      className={cn(
+                        Icon === MessagesSquare && 'text-success',
+                        Icon === ListChecks && 'text-sky-ink',
+                        Icon === CalendarDays && 'text-rose-ink',
+                        Icon === UsersRound && 'text-primary',
+                        Icon === Bell && 'text-amber-ink',
+                      )}
                     />
-                  </a>
-                  {p.open && (
-                    <ul className="ml-9 mt-1 space-y-1 border-l border-border pl-3">
-                      {p.boards?.map((b) => (
-                        <li key={b}>
-                          <a
-                            href="#"
-                            onClick={onNavigate}
-                            className="flex h-8 items-center gap-2 rounded-lg px-2 text-[13px] text-muted hover:bg-surface-2 hover:text-fg"
-                          >
-                            <span className={cn('h-1.5 w-1.5 rounded-full', p.dot)} aria-hidden />
-                            {b}
-                          </a>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                    {label}
+                  </NavLink>
                 </li>
               ))}
-            </ul>
-          </div>
+          </ul>
+          <section>
+            <div className="flex min-h-11 items-center justify-between pl-3">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">Projects</h2>
+              {create && (
+                <Link
+                  onClick={onNavigate}
+                  to="/projects/new"
+                  aria-label="New project"
+                  className="grid size-11 place-items-center rounded-xl hover:bg-surface-2"
+                >
+                  <Plus size={18} />
+                </Link>
+              )}
+            </div>
+            {projects.length ? (
+              <ul>
+                {projects.map((project) => (
+                  <ProjectBranch project={project} key={project.key} onNavigate={onNavigate} />
+                ))}
+              </ul>
+            ) : (
+              <p className="px-3 text-sm text-muted">No projects yet</p>
+            )}
+          </section>
           <span ref={end} aria-hidden className="absolute bottom-0 left-0 size-px" />
         </div>
       </div>
 
-      <button
-        type="button"
-        className="absolute inset-x-4 bottom-4 flex h-11 items-center justify-center gap-2 rounded-xl bg-primary font-semibold text-primary-fg hover:opacity-90"
-      >
-        <Plus size={18} aria-hidden /> New project
-      </button>
+      {create && (
+        <Link
+          onClick={onNavigate}
+          to="/projects/new"
+          className={cn(buttonVariants(), 'absolute inset-x-4 bottom-4')}
+        >
+          <Plus size={18} aria-hidden />
+          New project
+        </Link>
+      )}
     </nav>
   );
 }
@@ -220,11 +232,13 @@ function UserIdentity({ profile }: { profile: Profile }) {
 }
 
 export function AppShell({
+  projects,
   children,
   rail,
   profile,
   companies,
 }: {
+  projects: WorkspaceProject[];
   children: ReactNode;
   rail?: ReactNode;
   profile: Profile;
@@ -233,20 +247,32 @@ export function AppShell({
   const manageMail = can(profile.orgRole, 'org.mail.manage');
   const active = companies.some((c) => c.active);
   const [signOutFailed, setSignOutFailed] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const menu = useRef<HTMLDialogElement>(null);
+  const navigate = useNavigate();
+  const { pathname, search } = useLocation();
+  const navigation = { projects, manageMail, create: can(profile.orgRole, 'project.create') };
+  useEffect(() => {
+    const desktop = matchMedia('(min-width: 1280px)');
+    const close = () => {
+      if (desktop.matches) menu.current?.close();
+    };
+    desktop.addEventListener('change', close);
+    return () => desktop.removeEventListener('change', close);
+  }, []);
+
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-bg">
-      <header className="flex h-16 shrink-0 items-center gap-3 border-b border-border bg-surface px-4 md:px-6">
+      <header className="flex h-16 shrink-0 items-center gap-1 border-b border-border bg-surface px-2 md:gap-3 md:px-6">
         {active && (
-          <button
-            type="button"
-            className="rounded-lg p-2 hover:bg-surface-2 lg:hidden"
-            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((o) => !o)}
+          <Button
+            variant="ghost"
+            className="size-11 p-0 xl:hidden"
+            aria-label="Open menu"
+            aria-haspopup="dialog"
+            onClick={() => menu.current?.showModal()}
           >
-            {menuOpen ? <X size={20} aria-hidden /> : <Menu size={20} aria-hidden />}
-          </button>
+            <Menu size={20} aria-hidden />
+          </Button>
         )}
         <div className={companies.length ? 'hidden shrink-0 sm:block xl:w-[208px]' : 'shrink-0'}>
           <Logo />
@@ -256,38 +282,54 @@ export function AppShell({
             <CompanySwitcher companies={companies} />
           </div>
         )}
-        <label className="relative hidden max-w-md min-w-0 flex-1 xl:block">
-          <span className="sr-only">Search</span>
-          <Search
-            size={16}
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-subtle"
-            aria-hidden
-          />
-          <input
-            type="search"
-            placeholder="Search issues, projects, people"
-            className="h-10 w-full rounded-xl bg-surface-2 pl-9 pr-3 text-sm placeholder:text-subtle"
-          />
-        </label>
+        {active && (
+          <form
+            role="search"
+            className="relative hidden max-w-md min-w-0 flex-1 xl:block"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const q = new FormData(e.currentTarget).get('q');
+              navigate('/search?q=' + encodeURIComponent(String(q).trim()));
+            }}
+          >
+            <label>
+              <span className="sr-only">Search</span>
+              <Search
+                size={16}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-subtle"
+                aria-hidden
+              />
+              <input
+                type="search"
+                placeholder="Find projects and issues"
+                name="q"
+                maxLength={100}
+                key={search}
+                defaultValue={new URLSearchParams(search).get('q') ?? ''}
+                className="h-10 w-full rounded-xl bg-surface-2 pl-9 pr-3 text-sm placeholder:text-subtle"
+              />
+            </label>
+          </form>
+        )}
         <div className="ml-auto flex items-center gap-2 md:gap-3">
           <ThemeToggle />
           {manageMail && (
-            <a
-              href="/settings/mail"
+            <Link
+              to="/settings/mail"
               aria-label="Settings"
-              className="hidden rounded-lg p-2 hover:bg-surface-2 sm:inline-flex"
+              className="hidden size-11 items-center justify-center rounded-lg hover:bg-surface-2 sm:inline-flex"
             >
               <Settings size={19} aria-hidden />
-            </a>
+            </Link>
           )}
-          <a
-            href="/settings/notifications"
+          <Link
+            to="/settings/notifications"
             aria-label="Notification preferences"
-            className="hidden rounded-lg p-2 hover:bg-surface-2 sm:block"
+            className="hidden size-11 items-center justify-center rounded-lg hover:bg-surface-2 sm:inline-flex"
           >
             <Bell size={19} aria-hidden />
-          </a>
-          <div className="hidden max-w-52 border-l border-border pl-4 lg:block">
+          </Link>
+          <div className="hidden max-w-44 border-l border-border pl-4 xl:block">
             <UserIdentity profile={profile} />
           </div>
           <button
@@ -304,12 +346,14 @@ export function AppShell({
           >
             Sign out
           </button>
-          <button
-            type="button"
-            className="hidden h-10 rounded-xl bg-ink px-4 font-semibold text-ink-fg xl:inline-flex xl:items-center"
-          >
-            Calendar
-          </button>
+          {active && (
+            <Link
+              to="/calendar"
+              className="hidden h-11 items-center rounded-xl bg-ink px-4 font-semibold text-ink-fg xl:inline-flex"
+            >
+              Calendar
+            </Link>
+          )}
         </div>
       </header>
       {signOutFailed && (
@@ -320,33 +364,45 @@ export function AppShell({
 
       <div className="flex min-h-0 flex-1">
         {active && (
-          <aside className="hidden w-[256px] shrink-0 border-r border-border bg-surface lg:block">
-            <Sidebar manageMail={manageMail} />
+          <aside className="hidden w-[256px] shrink-0 border-r border-border bg-surface xl:block">
+            <Sidebar {...navigation} />
           </aside>
         )}
-        {menuOpen && (
-          <div
-            className="fixed inset-0 z-40 lg:hidden"
-            role="dialog"
-            aria-modal="true"
+
+        {active && (
+          <dialog
+            ref={menu}
             aria-label="Menu"
+            className="workspace-menu m-0 h-dvh max-h-none w-full max-w-none bg-transparent text-fg backdrop:bg-ink/30"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) menu.current?.close();
+            }}
           >
-            <button
-              type="button"
-              aria-label="Close menu"
-              className="absolute inset-0 bg-black/40"
-              onClick={() => setMenuOpen(false)}
-            />
-            <aside className="absolute inset-y-0 left-0 flex w-[280px] flex-col bg-surface shadow-card">
-              <div className="border-b border-border p-5">
+            <aside className="flex h-full w-[min(310px,90vw)] flex-col bg-surface shadow-card">
+              <div className="flex items-center justify-between border-b border-border p-4">
                 <UserIdentity profile={profile} />
+                <Button
+                  variant="ghost"
+                  className="size-11 p-0"
+                  aria-label="Close menu"
+                  onClick={() => menu.current?.close()}
+                >
+                  <X size={18} />
+                </Button>
               </div>
-              <Sidebar manageMail={manageMail} onNavigate={() => setMenuOpen(false)} />
+              <Sidebar {...navigation} onNavigate={() => menu.current?.close()} />
             </aside>
-          </div>
+          </dialog>
         )}
-        <main id="main" className="min-w-0 flex-1 overflow-y-auto p-4 md:p-6">
+        <main
+          key={pathname}
+          id="main"
+          className="min-w-0 flex-1 overflow-y-auto p-4 [overflow-wrap:anywhere] md:p-6"
+        >
           {children}
+          {rail && (
+            <div className="mt-8 rounded-card bg-surface p-4 shadow-card xl:hidden">{rail}</div>
+          )}
         </main>
         {rail && (
           <aside className="hidden w-[320px] shrink-0 overflow-y-auto border-l border-border bg-surface p-5 xl:block">

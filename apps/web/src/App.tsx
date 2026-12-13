@@ -4,13 +4,24 @@ import { CompanyMail } from './pages/MailSettings';
 import { can } from '@waymark/core';
 import { useQuery } from '@tanstack/react-query';
 import { AppShell, type Profile } from './components/AppShell';
-import { SetupPage, SetupRail } from './pages/SetupPage';
+import { BrowserRouter, Routes, Route, useLocation } from 'react-router';
+import {
+  Home,
+  MyWork,
+  Chats,
+  ProjectPage,
+  QuickFind,
+  WeekRail,
+  NewProject,
+  NotFound,
+} from './pages/Workspace';
 import { AccountPage, isAccountPath } from './pages/AccountPage';
 import { CreateCompany, Members } from './pages/Companies';
-import type { CompanyChoice, InvitationSummary } from '@waymark/shared';
+import type { CompanyChoice, InvitationSummary, WorkspaceProject } from '@waymark/shared';
 import { API_URL, api } from './lib/api';
 
 function Workspace() {
+  const { pathname } = useLocation();
   const session = useQuery({
     queryKey: ['session'],
     staleTime: 0,
@@ -24,11 +35,14 @@ function Workspace() {
       if (!response.ok) throw new Error('Unavailable');
       const profile = (await response.json()) as Profile;
       const companies = await api<CompanyChoice[]>('/api/companies');
-      const invites =
-        !companies.length && location.pathname === '/'
-          ? await api<(InvitationSummary & { token: string })[]>('/api/invites/mine')
-          : [];
-      return { profile, companies, invites };
+      const invites = !companies.length
+        ? await api<(InvitationSummary & { token: string })[]>('/api/invites/mine')
+        : [];
+      const active = companies.find((c) => c.active);
+      const projects = active
+        ? await api<WorkspaceProject[]>('/api/workspace/' + active.membershipId)
+        : [];
+      return { profile, companies, invites, projects };
     },
   });
   if (session.isError)
@@ -46,52 +60,103 @@ function Workspace() {
         Checking your session…
       </p>
     );
-  const { profile, companies, invites } = session.data;
+  const { profile, companies, invites, projects } = session.data;
   const active = companies.find((c) => c.active);
-  const create = location.pathname === '/create-company' || !companies.length;
+
   const admin = can(profile.orgRole, 'org.mail.manage');
-  const setup = location.pathname === '/setup/mail';
-  const mail = setup || location.pathname === '/settings/mail';
-  const preferences = location.pathname === '/settings/notifications';
-  const members = location.pathname === '/members';
+  const create = can(profile.orgRole, 'project.create');
+  const home = pathname === '/';
+  const rail =
+    active && ['/', '/my-work'].includes(pathname) ? <WeekRail projects={projects} /> : null;
+  const unavailable = <NotFound />;
   return (
     <AppShell
       key={active?.membershipId}
+      projects={projects}
       profile={profile}
       companies={companies}
-      rail={!preferences && !mail && !create && !members && active ? <SetupRail /> : null}
+      rail={rail}
     >
-      {active && admin && !create && !mail && <CompanyMail company={active} page="banner" />}
-      {preferences ? (
-        <Preferences />
-      ) : invites.length ? (
-        <IncomingInvitations invites={invites} />
-      ) : create ? (
-        <CreateCompany first={!companies.length} />
-      ) : !active ? (
-        <p className="p-5">Choose a company from the top bar to continue.</p>
-      ) : mail ? (
-        admin && (!setup || profile.orgRole === 'owner') ? (
-          <CompanyMail company={active} page={setup ? 'setup' : 'settings'} />
-        ) : (
-          <p>
-            Page unavailable.{' '}
-            <a href="/" className="text-primary">
-              Return home
-            </a>
-          </p>
-        )
-      ) : members ? (
-        <Members key={active.membershipId} company={active} />
-      ) : (
-        <SetupPage invite={admin} />
-      )}
+      {active && admin && home && <CompanyMail company={active} page="banner" />}
+      <Routes>
+        <Route path="/settings/notifications" element={<Preferences />} />
+        <Route path="/create-company" element={<CreateCompany first={!companies.length} />} />
+        <Route
+          path="/"
+          element={
+            active ? (
+              <Home projects={projects} company={active.name} manage={admin} create={create} />
+            ) : invites.length ? (
+              <IncomingInvitations invites={invites} />
+            ) : companies.length ? (
+              <p>Choose a company from the top bar to continue.</p>
+            ) : (
+              <CreateCompany first />
+            )
+          }
+        />
+        {active && (
+          <>
+            <Route
+              path="/members"
+              element={<Members key={active.membershipId} company={active} />}
+            />
+            <Route
+              path="/settings/mail"
+              element={admin ? <CompanyMail company={active} page="settings" /> : unavailable}
+            />
+            <Route
+              path="/setup/mail"
+              element={
+                profile.orgRole === 'owner' ? (
+                  <CompanyMail company={active} page="setup" />
+                ) : (
+                  unavailable
+                )
+              }
+            />
+            <Route path="/my-work" element={<MyWork projects={projects} />} />
+            <Route path="/chats" element={<Chats projects={projects} />} />
+            <Route
+              path="/calendar"
+              element={
+                <div className="mx-auto max-w-3xl">
+                  <h1 className="mb-5 text-2xl font-bold">Calendar</h1>
+                  <div className="rounded-card bg-surface p-4 shadow-card">
+                    <WeekRail projects={projects} />
+                  </div>
+                </div>
+              }
+            />
+            <Route path="/search" element={<QuickFind projects={projects} />} />
+            <Route path="/projects/new" element={create ? <NewProject /> : unavailable} />
+            <Route
+              path="/projects/:key/:view"
+              element={<ProjectPage projects={projects} manage={admin} />}
+            />
+          </>
+        )}
+        <Route path="*" element={unavailable} />
+      </Routes>
     </AppShell>
   );
 }
+
+function Pages() {
+  const { pathname } = useLocation();
+  if (isAccountPath(pathname)) return <AccountPage key={pathname} path={pathname} />;
+  return (
+    <Routes>
+      <Route path="/invite" element={<JoinCompany />} />
+      <Route path="/unsubscribe" element={<Unsubscribe />} />
+      <Route path="*" element={<Workspace />} />
+    </Routes>
+  );
+}
 export function App() {
-  const path = location.pathname;
-  if (path === '/invite') return <JoinCompany />;
-  if (path === '/unsubscribe') return <Unsubscribe />;
-  return isAccountPath(path) ? <AccountPage path={path} /> : <Workspace />;
+  return (
+    <BrowserRouter>
+      <Pages />
+    </BrowserRouter>
+  );
 }

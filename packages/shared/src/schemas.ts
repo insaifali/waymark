@@ -301,3 +301,34 @@ export type PendingInvites = {
   verified: boolean;
   invitations: Array<z.infer<typeof inviteSchema> & { id: string; expiresAt: string }>;
 };
+
+// Read-only navigation and previews. Full work lists come with the dashboard.
+export interface WorkspaceProject {
+  key: string;
+  name: string;
+  chat: boolean;
+  members: string[];
+  sprint: null | {
+    name: string;
+    goal: string | null;
+    start: string | null;
+    end: string | null;
+    done: number;
+    total: number;
+  };
+  issues: WorkspaceIssue[];
+}
+export interface WorkspaceIssue {
+  key: string;
+  title: string;
+  type: string;
+  status: string;
+  category: 'todo' | 'in_progress' | 'done';
+  assigned: boolean;
+  watching: boolean;
+  assignee: string | null;
+  due: string | null;
+  comments: number;
+  watchers: number;
+  attachments: number;
+}
