@@ -19,7 +19,7 @@ import {
   arrayMove,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { statusColors } from '../lib/statusColors';
+import { statusTone } from '../lib/statusColors';
 import {
   Circle,
   CircleDot,
@@ -63,8 +63,7 @@ type ListProps = {
 function IssueStatus({ status }: { status: Row['status'] }) {
   const done = status.category === 'done';
   const started = status.category === 'in_progress';
-  const fallback = done ? statusColors.green : started ? statusColors.orange : statusColors.blue;
-  const tone = status.color === 'slate' ? fallback : (statusColors[status.color] ?? fallback);
+  const tone = statusTone(status);
   const Icon = done ? CircleCheck : started ? CircleDot : Circle;
   const stage = done ? 'Completed' : started ? 'In progress' : 'To do';
   const custom = ![stage.toLowerCase(), ...(done ? ['done'] : [])].includes(

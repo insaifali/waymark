@@ -1,3 +1,4 @@
+import { boardRoutes } from './routes/board';
 import { planning } from './routes/planning';
 import { workflows } from './routes/workflows';
 import { issues } from './routes/issues';
@@ -79,7 +80,7 @@ export function createApp({ webOrigin, checkDb, auth, mail }: AppOptions) {
     app.use('/api/projects', projects);
     app.use('/api/workflows', workflows);
     app.use('/api/planning', planning);
-    app.use('/api/issues', express.json({ limit: '3mb' }), issues);
+    app.use('/api/issues', express.json({ limit: '3mb' }), boardRoutes, issues);
     app.use('/api/invites', inviteRoutes(auth.invitations));
     if (mail) app.use('/api/mail', mailRoutes(mail));
     app.get('/api/session', (req, res) => res.json(req.auth));

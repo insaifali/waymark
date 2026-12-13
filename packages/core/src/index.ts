@@ -10,3 +10,4 @@ export * from './password';
 export * from './company';
 export * from './issues';
 export * from './planning';
+export * from './board';

@@ -545,3 +545,27 @@ export interface PlanningData {
     assignee: { name: string } | null;
   }[];
 }
+
+export const boardMovePath = z.object({ id });
+export type BoardData = {
+  canMove: boolean;
+  statuses: {
+    id: string;
+    name: string;
+    category: string;
+    color: z.infer<typeof statusColor>;
+    wipLimit: number | null;
+  }[];
+  cards: {
+    id: string;
+    number: number;
+    type: z.infer<typeof issueTypeSchema>;
+    title: string;
+    description: string | null;
+    statusId: string;
+    version: number;
+    parentId: string | null;
+    assignee: { name: string } | null;
+    _count: { comments: number; attachments: number };
+  }[];
+};

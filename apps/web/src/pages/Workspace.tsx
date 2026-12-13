@@ -1,3 +1,4 @@
+import { Board } from './Board';
 import { IssueFilters, defaultFilter } from '../components/IssueFilters';
 import { filterIssues } from '@waymark/core';
 import { Backlog } from './Backlog';
@@ -431,12 +432,33 @@ export function ProjectPage({
   create,
 }: Data & { manage: boolean; membershipId: string; create: boolean }) {
   const { key, view } = useParams();
+  const [list, setList] = useState(false);
   const p = projects.find((item) => item.key === key);
   if (!p || !['board', 'backlog', 'chat'].includes(view ?? '') || (view === 'chat' && !p.chat))
     return <NotFound />;
   return (
     <section className="space-y-5">
-      <h1 className="break-words text-2xl font-bold">{p.name}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="min-w-0 break-words text-2xl font-bold">{p.name}</h1>
+        {view === 'board' && (
+          <div className="flex rounded-xl bg-surface p-1 shadow-card">
+            <Button
+              variant={list ? 'ghost' : 'secondary'}
+              aria-pressed={!list}
+              onClick={() => setList(false)}
+            >
+              Kanban
+            </Button>
+            <Button
+              variant={list ? 'secondary' : 'ghost'}
+              aria-pressed={list}
+              onClick={() => setList(true)}
+            >
+              List
+            </Button>
+          </div>
+        )}
+      </div>
       <div className="flex flex-wrap gap-2">
         {['board', 'backlog', ...(p.chat ? ['chat'] : []), 'settings'].map((tab) => (
           <Link
@@ -462,12 +484,21 @@ export function ProjectPage({
           ) : (
             <>
               <SprintHeader project={p} manage={manage} />
-              <ProjectIssues
-                key={p.key}
-                project={p.key}
-                membershipId={membershipId}
-                create={create}
-              />
+              {list ? (
+                <ProjectIssues
+                  key={p.key}
+                  project={p.key}
+                  membershipId={membershipId}
+                  create={create}
+                />
+              ) : (
+                <Board
+                  project={p.key}
+                  key={membershipId + p.key}
+                  membershipId={membershipId}
+                  create={create}
+                />
+              )}
             </>
           )}
           <IssueView project={p.key} membershipId={membershipId} />

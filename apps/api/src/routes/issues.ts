@@ -44,8 +44,12 @@ function parse<T>(schema: z.ZodType<T>, value: unknown) {
 export async function issueContext(
   db: Pick<ReturnType<typeof getPrisma>, 'member' | 'project'>,
   req: Request,
+  resolved?: { key: string; membershipId: string },
 ) {
-  const { membershipId, key, number } = parse(issuePath, { number: '0', ...req.params });
+  const { membershipId, key, number } = parse(issuePath, {
+    number: '0',
+    ...(resolved ?? req.params),
+  });
   const org = req.auth!.orgId!,
     userId = req.auth!.userId;
   const actor = await db.member.findFirstOrThrow({
