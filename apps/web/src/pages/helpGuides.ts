@@ -11,8 +11,8 @@ export const guides: Guide[] = [
     group: 'Getting started',
     title: 'How do I take my first issue from start to finish?',
     steps: [
-      'Choose your company in the top bar. Select a project in the sidebar to open its Board. On a phone, open the menu first.',
-      'Choose Add issue. For example, create a Task called “Update the pricing page”. Give it an assignee and a due date, then save.',
+      'Choose your company in the top bar. Select a project in the sidebar to open its Board. On a phone, open the menu first. The sidebar shows up to five projects and prioritises recent visits. Select Projects to search by name or key.',
+      'Choose Add issue. For example, create a Task called “Update the pricing page”. Give it an assignee and a due date. Under Reference images, choose or drop PNG or JPEG files, or paste a screenshot before saving.',
       'Move it to In progress when work starts. Open the issue to add a file or ask a teammate for feedback with an @mention.',
       'When the work is finished, move it to Done. Use History to see who moved it and when. Your project may use different status names.',
     ],
@@ -83,6 +83,15 @@ export const guides: Guide[] = [
   },
   {
     group: 'Projects & issues',
+    title: 'Hand off an issue to the next person',
+    steps: [
+      'Open an issue assigned to you. Next to Assignee, choose Hand off.',
+      'Select the teammate taking over. Keep the current status or choose another open stage such as In review. Write a required comment explaining the problem or next step. Waymark mentions the selected teammate for you. Choose Confirm handoff.',
+      'The new assignee can finish the work, return it to you for changes, or pass it to another teammate. Only the current assignee can move a handed-off issue to Done. Project workflow rules still apply.',
+    ],
+  },
+  {
+    group: 'Projects & issues',
     title: 'Move cards on desktop or mobile',
     steps: [
       'Use Kanban for columns or List for rows. Filter by Incomplete or Completed to check what remains.',
@@ -119,7 +128,7 @@ export const guides: Guide[] = [
     steps: [
       'Open Reports and select a sprint. Burndown shows how much work remains. Use sprint dates and estimated points to get a meaningful chart.',
       'Velocity shows how many points the team finished in past sprints. Use it to plan the next sprint.',
-      'Cumulative flow shows issue counts over time. If work keeps building up in one stage, check what is holding it there.',
+      'Cumulative flow shows the whole project over 14 days. Hover or tap a bar to see how many issues were in each stage on that day. If work keeps building up in one stage, check what is holding it there.',
       'Use View report data for the numbers behind the charts. Export CSV downloads a spreadsheet-friendly file.',
     ],
     link: ['Open reports', 'project/reports'],
@@ -148,6 +157,7 @@ export const guides: Guide[] = [
     group: 'Communication',
     title: 'Upload, download or remove attachments',
     steps: [
+      'When creating or editing an issue, choose, drop or paste reference images below Description. Save to attach them alongside existing files.',
       'In an issue, open Attachments. In chat, use the paperclip. Choose a file or drag it into the upload area. On a phone, use the file picker.',
       'Use PNG, JPEG or PDF files up to 2 MB. In chat, check the selected file before sending.',
       'Choose the download icon to save a copy. To remove an issue attachment, use the trash icon if available, check the filename and confirm. Deletion is permanent.',
@@ -213,7 +223,7 @@ export const guides: Guide[] = [
     group: 'Administration',
     title: 'Connect a company mailbox and test delivery',
     steps: [
-      'Owners and admins can open Settings / Mail. Choose the provider and follow its authorization steps, or use the SMTP details from your mail provider.',
+      'Owners and admins can open Settings → Mail. Choose the provider and follow its authorization steps, or use the SMTP details from your mail provider.',
       'Check the sender name and address. Save the settings and choose Send test email. Look in the inbox of the account you signed in with.',
       'If verification fails, check the provider settings and Sender domain help. Never paste a mailbox password into an issue or chat.',
     ],
@@ -224,22 +234,22 @@ export const guides: Guide[] = [
     group: 'Account & privacy',
     title: 'Change appearance or reset your password',
     steps: [
-      'Use the sun or moon control to switch themes. In Privacy & account, choose an appearance or match your device. Your preference is saved to your profile.',
-      'In Privacy & account, enter your current password, then enter the new password twice. Choose Change password. Other sessions are signed out.',
+      'In Settings → Theme, choose an appearance or match your device. Your preference is saved to your profile.',
+      'In Settings → Account, enter your current password, then enter the new password twice. Choose Change password. Other sessions are signed out.',
       'If you cannot sign in, use the password recovery link on the sign-in page. Enter your account email, open the reset email and choose a new password.',
     ],
-    link: ['Privacy & account', '/settings/privacy'],
+    link: ['Account settings', '/settings/account'],
   },
   {
     group: 'Account & privacy',
     title: 'Download data, review activity or delete an account',
     steps: [
-      'In Privacy & account, choose Download my data for a personal export. File details are included without file contents. Store the download privately.',
+      'In Settings → Privacy, choose Download my data for a personal export. File details are included without file contents. Store the download privately.',
       'Owners and admins can review the latest 100 company events in Audit log. Owners can also download company data or change how long chat history is kept.',
       'Shortening retention permanently removes older messages and chat files at the next cleanup. Download anything you need first.',
-      'Account deletion is immediate. It signs you out and keeps shared contributions under Deleted user. You cannot delete your account while you own a company.',
+      'Under Settings → Account, deletion is immediate. It signs you out and keeps shared contributions under Deleted user. You cannot delete your account while you own a company.',
       'Company deletion affects everyone. Only an owner can schedule it by typing the company name and confirming their password. Use Cancel deletion on the same page within seven days to stop it.',
     ],
-    link: ['Privacy & account', '/settings/privacy'],
+    link: ['Settings → Privacy', '/settings/privacy'],
   },
 ];

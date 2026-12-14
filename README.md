@@ -18,7 +18,8 @@ Sign in with the address your team invited. On **Home**, check **Up next** for w
 2. Assign the issue, set a due date and describe how to tell when it’s done. In **Backlog**, group issues into a sprint if the team works in cycles.
 3. Drag the card to **In progress** or use the status menu on the card. If a move is blocked, check the required fields and the destination’s issue limit. Owners and admins can review the rules in project settings.
 4. Open the issue to attach evidence or type `@` and select a teammate in a comment. Use **Chat** for project-wide discussion and **History** to see who changed the issue.
-5. Move the issue to **Done** after review. Use **Completed** or **Incomplete** above the board to check what remains.
+5. If someone else takes over, choose **Hand off** beside your name, select a teammate and a status such as **In review**, and write a required comment about what to do next. Confirm to post it with the teammate’s @mention. Only the new assignee can mark it done or hand it on.
+6. Move the issue to **Done** after review. Use **Completed** or **Incomplete** above the board to check what remains.
 
 ![Dark board with five issues across To do, In progress, In review and Done](docs/screenshots/board-dark.png)
 
@@ -30,7 +31,7 @@ Open **Calendar** and select **Today**. On desktop, hover over a deadline for de
 
 ## Make Waymark yours
 
-Open **Notifications** to manage alerts for project messages and mentions. Use **Privacy & account** to change your password or theme. Open **Help** in the sidebar for detailed walkthroughs.
+Open **Notifications** to manage alerts for project messages and mentions. Open **Settings** to change your password under **Account**, choose an appearance under **Theme**, or download your data under **Privacy**. Open **Help** in the sidebar for detailed walkthroughs.
 
 ## Security and privacy
 

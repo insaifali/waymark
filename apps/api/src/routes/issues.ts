@@ -19,7 +19,13 @@ import {
   attachmentType,
   formatIssueKey,
 } from '@waymark/core';
-import { issuePath, issueCommand } from '@waymark/shared';
+import {
+  issuePath,
+  issueCommand,
+  issueFileBytes,
+  handoffNote,
+  editCommentSchema,
+} from '@waymark/shared';
 import { requireOrg } from '../middleware/auth';
 import { badRequest, forbidden, conflict, notFound } from '../lib/errors';
 
@@ -63,7 +69,16 @@ export async function issueContext(
       id: true,
       members: {
         where: scoped(org, { user: { deletedAt: null, memberships: { some: scoped(org, {}) } } }),
-        select: { role: true, user: { select: { id: true, name: true } } },
+        select: {
+          role: true,
+          user: {
+            select: {
+              id: true,
+              name: true,
+              memberships: { where: scoped(org, {}), select: { role: true } },
+            },
+          },
+        },
       },
     },
   });
@@ -80,7 +95,12 @@ export async function issueContext(
     projectId,
     number,
     where: scoped(org, { projectId, number }),
-    people: project.members.map((m) => m.user),
+    people: project.members.map(({ user }) => ({ id: user.id, name: user.name })),
+    eligible: project.members
+      .filter(
+        (m) => m.role !== 'viewer' && canInProject(m.user.memberships[0]!.role, true, 'issue.move'),
+      )
+      .map(({ user }) => ({ id: user.id, name: user.name })),
     canDeleteFile: (uploaderId: string) =>
       canRemoveAttachment(
         permitted('issue.update'),
@@ -112,7 +132,7 @@ issues.get('/:membershipId/:key', async (req, res) => {
 
 issues.get(path, async (req, res) => {
   const db = getPrisma();
-  const { org, userId, projectId, number, where, people, permitted, canDeleteFile } =
+  const { org, userId, projectId, number, where, people, eligible, permitted, canDeleteFile } =
     await issueContext(db, req);
   const options = await db.issue.findMany({
     where: scoped(org, { projectId }),
@@ -121,7 +141,7 @@ issues.get(path, async (req, res) => {
   });
   const statuses = await db.workflowStatus.findMany({
     where: scoped(org, { workflow: scoped(org, { projectId }) }),
-    select: { id: true, name: true, color: true },
+    select: { id: true, name: true, color: true, category: true },
     orderBy: { position: 'asc' },
   });
   const base = { projectId, people, options, statuses, editable: permitted('issue.update') };
@@ -140,6 +160,7 @@ issues.get(path, async (req, res) => {
         priority: true,
         version: true,
         assigneeId: true,
+        handedOff: true,
         statusId: true,
         storyPoints: true,
         parentId: true,
@@ -187,6 +208,15 @@ issues.get(path, async (req, res) => {
     ...base,
     issue: {
       ...issue,
+      mine: issue.assigneeId === userId,
+      handoffRecipients:
+        permitted('issue.move') &&
+        (issue.assigneeId === userId ||
+          (issue.handedOff &&
+            permitted('project.update') &&
+            !eligible.some((p) => p.id === issue.assigneeId)))
+          ? eligible.filter((p) => p.id !== userId)
+          : [],
       attachments: attachments.map(({ uploaderId, ...file }) => ({
         ...file,
         canDelete: canDeleteFile(uploaderId),
@@ -265,11 +295,22 @@ issues.get(path + '/file', async (req, res) => {
 issues.post(path, async (req, res) => {
   const cmd = parse(issueCommand, req.body);
   let removed: { original: string; staged: string } | undefined;
-  let pending: string | undefined;
+  const pending: string[] = [];
   try {
     const result = await getPrisma().$transaction(async (tx) => {
-      const { org, key, number, projectId, where, userId, role, people, permitted, canDeleteFile } =
-        await issueContext(tx, req);
+      const {
+        org,
+        key,
+        number,
+        projectId,
+        where,
+        userId,
+        role,
+        people,
+        eligible,
+        permitted,
+        canDeleteFile,
+      } = await issueContext(tx, req);
       const action =
         cmd.action === 'create'
           ? 'issue.create'
@@ -293,6 +334,35 @@ issues.post(path, async (req, res) => {
       if (cmd.action === 'create' || cmd.action === 'edit') {
         if (cmd.fields.assigneeId && !people.some((p) => p.id === cmd.fields.assigneeId))
           throw notFound();
+      }
+      let totalBytes = 0;
+      async function attach(issueId: string, file: { name: string; content: string }) {
+        const bytes = Buffer.from(file.content, 'base64');
+        totalBytes += bytes.length;
+        const mimeType = attachmentType(file.name, [...bytes.subarray(0, 8)]);
+        if (
+          (cmd.action === 'create' || cmd.action === 'edit') &&
+          (!mimeType?.startsWith('image/') || totalBytes > issueFileBytes)
+        )
+          throw badRequest('Choose PNG or JPEG images totalling up to 2 MB.');
+        if (!mimeType || bytes.length > issueFileBytes)
+          throw badRequest('Choose a PNG, JPEG or PDF up to 2 MB.');
+        const storageKey = randomUUID();
+        await mkdir(folder, { recursive: true, mode: 0o700 });
+        const location = join(folder, storageKey);
+        await writeFile(location, bytes, { flag: 'wx', mode: 0o600 });
+        pending.push(location);
+        await tx.attachment.create({
+          data: scoped(org, {
+            issueId,
+            uploaderId: userId,
+            fileName: file.name,
+            mimeType,
+            sizeBytes: bytes.length,
+            storageKey,
+          }),
+        });
+        await audit(issueId, 'File attached', file.name);
       }
       async function setLabels(issueId: string, names: string[]) {
         const rows = [];
@@ -350,6 +420,7 @@ issues.post(path, async (req, res) => {
         });
         if (cmd.labels.length) await setLabels(created.id, cmd.labels);
         await audit(created.id, 'Issue created');
+        for (const image of cmd.images ?? []) await attach(created.id, image);
         return {
           key: formatIssueKey(key, created.number),
           projectId,
@@ -358,7 +429,8 @@ issues.post(path, async (req, res) => {
           version: created.version,
         };
       }
-      if (cmd.action === 'status') await lockWorkflow(tx, org, projectId);
+      if (cmd.action === 'status' || cmd.action === 'handoff')
+        await lockWorkflow(tx, org, projectId);
       const current = await tx.issue.findFirstOrThrow({
         where,
         include: { status: true, labels: { include: { label: true } } },
@@ -376,6 +448,12 @@ issues.post(path, async (req, res) => {
       switch (cmd.action) {
         case 'edit': {
           const { dueDate, ...fields } = cmd.fields;
+          if (
+            current.handedOff &&
+            fields.assigneeId !== undefined &&
+            fields.assigneeId !== current.assigneeId
+          )
+            throw forbidden('Use Hand off to change who is responsible for this issue.');
           const parentId = fields.parentId === undefined ? current.parentId : fields.parentId;
           const parent = parentId
             ? await tx.issue.findFirstOrThrow({ where: { ...scope, id: parentId } })
@@ -408,6 +486,7 @@ issues.post(path, async (req, res) => {
           )
             changes.push('labels');
           await audit(issueId, 'Issue edited', changes.join(', '));
+          for (const image of cmd.images ?? []) await attach(issueId, image);
           break;
         }
         case 'comment': {
@@ -418,11 +497,42 @@ issues.post(path, async (req, res) => {
           await audit(issueId, 'Comment added');
           break;
         }
+        case 'handoff':
         case 'status': {
+          if (cmd.action === 'handoff') {
+            const recovery =
+              current.handedOff &&
+              permitted('project.update') &&
+              !eligible.some((p) => p.id === current.assigneeId);
+            if (!permitted('issue.move') || (userId !== current.assigneeId && !recovery))
+              throw forbidden('Only the current assignee can hand off this issue.');
+            const recipient = eligible.find((p) => p.id === cmd.assigneeId);
+            if (!recipient || recipient.id === userId)
+              throw badRequest('Choose another project member who can work on issues.');
+            if (!permitted('comment.create')) throw forbidden();
+            const note = handoffNote(cmd.note, recipient.name);
+            if (!note) throw badRequest('Explain the issue or what the next person should do.');
+            const { body } = parse(editCommentSchema, { body: '@' + recipient.name + ' ' + note });
+            if (cmd.statusId === current.statusId && current.status.category === 'done')
+              throw badRequest('Choose an open status for the next person.');
+            await tx.issue.update({
+              where: unique,
+              data: { assigneeId: recipient.id, handedOff: true },
+            });
+            const previous = people.find((p) => p.id === current.assigneeId);
+            await audit(issueId, 'Handed off', 'assignee', previous?.name, recipient.name);
+            const comment = await tx.comment.create({
+              data: scoped(org, { issueId, authorId: userId, body }),
+            });
+            commentId = comment.id;
+            if (cmd.statusId === current.statusId) break;
+          }
           const { workflowId } = current.status;
           const next = await tx.workflowStatus.findFirstOrThrow({
             where: scoped(org, { workflowId, id: cmd.statusId }),
           });
+          if (cmd.action === 'handoff' && next.category === 'done')
+            throw badRequest('Choose an open status for the next person.');
           const transitions = await tx.workflowTransition.findMany({
             where: scoped(org, { workflowId }),
           });
@@ -430,6 +540,7 @@ issues.post(path, async (req, res) => {
             transitions,
             fromStatusId: current.statusId,
             toStatusId: next.id,
+            toCategory: next.category,
             actor: { userId, orgRole: role },
             issue: current,
           });
@@ -500,26 +611,7 @@ issues.post(path, async (req, res) => {
           break;
         }
         case 'attach': {
-          const bytes = Buffer.from(cmd.content, 'base64');
-          const mimeType = attachmentType(cmd.name, [...bytes.subarray(0, 8)]);
-          if (!mimeType || bytes.length > 2097152)
-            throw badRequest('Choose a PNG, JPEG or PDF up to 2 MB.');
-          const storageKey = randomUUID();
-          await mkdir(folder, { recursive: true, mode: 0o700 });
-          const location = join(folder, storageKey);
-          await writeFile(location, bytes, { flag: 'wx', mode: 0o600 });
-          pending = location;
-          await tx.attachment.create({
-            data: scoped(org, {
-              issueId,
-              uploaderId: userId,
-              fileName: cmd.name,
-              mimeType,
-              sizeBytes: bytes.length,
-              storageKey,
-            }),
-          });
-          await audit(issueId, 'File attached', cmd.name);
+          await attach(issueId, cmd);
           break;
         }
       }
@@ -529,13 +621,15 @@ issues.post(path, async (req, res) => {
         issueId,
         version: version + 1,
         assigned:
-          cmd.action === 'edit' &&
-          !!cmd.fields.assigneeId &&
-          cmd.fields.assigneeId !== current.assigneeId,
+          cmd.action === 'handoff' ||
+          (cmd.action === 'edit' &&
+            !!cmd.fields.assigneeId &&
+            cmd.fields.assigneeId !== current.assigneeId),
         commentId,
         moved,
       };
     });
+    pending.length = 0; // The transaction committed. Keep files even if live updates fail.
     if (removed) {
       const { staged } = removed;
       removed = undefined;
@@ -558,9 +652,9 @@ issues.post(path, async (req, res) => {
                 ? Object.keys(cmd.fields).filter((k) => k !== 'version')
                 : [cmd.action],
           });
-          if (result.commentId)
-            peer.emit('comment.added', { issueId, version, commentId: result.commentId });
         }
+        if (result.commentId)
+          peer.emit('comment.added', { issueId, version, commentId: result.commentId });
       },
       cmd.action === 'link' || cmd.action === 'create' ? undefined : issueId,
     );
@@ -585,7 +679,8 @@ issues.post(path, async (req, res) => {
     res.json({ key: result.key });
   } catch (error) {
     if (removed) await rename(removed.staged, removed.original);
-    if (pending) await unlink(pending).catch(() => undefined);
+    for (const path of pending)
+      await unlink(path).catch(() => logger.error('Attachment cleanup failed'));
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
       throw conflict('That item already exists.');
     throw error;

@@ -198,7 +198,7 @@ function Bubble({
           )}
         </div>
         {expanded && !m.deletedAt && (
-          <div className="-mr-8 mt-2 border-t border-border pt-1">
+          <div className="message-actions -mr-8 mt-2 border-t border-border pt-1">
             <div className="flex flex-wrap gap-1">
               <Button variant="ghost" className="px-2 text-xs" onClick={() => act('reply')}>
                 <Reply size={14} />
@@ -460,7 +460,7 @@ export function ProjectChat({
       className="project-chat fixed inset-x-0 top-0 z-40 flex h-dvh min-h-0 flex-col bg-bg md:relative md:z-auto md:h-full"
     >
       {dragging && (
-        <div className="pointer-events-none absolute inset-3 z-50 grid place-content-center justify-items-center gap-2 rounded-2xl border-2 border-dashed border-primary bg-surface/95 text-primary">
+        <div className="chat-drop pointer-events-none absolute inset-3 z-50 grid place-content-center justify-items-center gap-2 rounded-2xl border-2 border-dashed border-primary bg-surface/95 text-primary">
           <Paperclip />
           <strong>Drop a file to attach</strong>
           <span className="text-sm text-muted">PNG, JPEG or PDF · Up to 2 MB</span>
@@ -677,7 +677,7 @@ export function ProjectChat({
             </div>
           )}
           {suggestions.length > 0 && (
-            <div className="absolute inset-x-3 bottom-full z-10 max-h-48 overflow-y-auto rounded-card border border-border bg-surface p-2 shadow-card">
+            <div className="mention-menu absolute inset-x-3 bottom-full z-10 max-h-48 overflow-y-auto rounded-card border border-border bg-surface p-2 shadow-card">
               {suggestions.map((p) => (
                 <button
                   key={p.userId}

@@ -20,33 +20,24 @@ function readPref(): ThemePref {
   }
 }
 
-function resolve(pref: ThemePref): 'light' | 'dark' {
-  if (pref !== 'system') return pref;
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}
-
 interface ThemeCtx {
   pref: ThemePref;
-  theme: 'light' | 'dark';
   setPref: (p: ThemePref) => void;
-  toggle: () => void;
 }
 
 const Ctx = createContext<ThemeCtx | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [pref, setPrefState] = useState<ThemePref>(readPref);
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => resolve(readPref()));
 
   useEffect(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const apply = () => {
-      const t = resolve(pref);
-      setTheme(t);
-      document.documentElement.setAttribute('data-theme', t);
+      const theme = pref === 'system' ? (mq.matches ? 'dark' : 'light') : pref;
+      document.documentElement.setAttribute('data-theme', theme);
     };
     apply();
     if (pref !== 'system') return;
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
     mq.addEventListener('change', apply);
     return () => mq.removeEventListener('change', apply);
   }, [pref]);
@@ -60,9 +51,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const toggle = useCallback(() => setPref(theme === 'dark' ? 'light' : 'dark'), [setPref, theme]);
-
-  const value = useMemo(() => ({ pref, theme, setPref, toggle }), [pref, theme, setPref, toggle]);
+  const value = useMemo(() => ({ pref, setPref }), [pref, setPref]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

@@ -84,7 +84,7 @@ function Tile({ card, controls }: { card: Card; controls: Controls }) {
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`relative rounded-card bg-surface shadow-card ${isDragging ? 'opacity-30' : isOver ? 'ring-2 ring-primary' : ''}`}
+      className={`board-card relative rounded-card bg-surface shadow-card ${isDragging ? 'opacity-30' : isOver ? 'ring-2 ring-primary' : ''}`}
     >
       <Link
         draggable={false}
@@ -244,6 +244,7 @@ function Column({
     <section
       ref={setNodeRef}
       aria-label={status.name}
+      data-highlight={highlight || undefined}
       data-tone={status.color === 'slate' ? status.category : status.color}
       className={`board-lane min-h-56 w-full shrink-0 snap-start space-y-3 rounded-2xl border bg-surface-2/70 p-3 md:w-auto md:min-w-[17rem] md:flex-1 ${highlight ? 'border-primary bg-primary-soft' : 'border-border'}`}
     >

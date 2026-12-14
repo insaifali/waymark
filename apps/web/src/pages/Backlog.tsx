@@ -106,7 +106,7 @@ function SortRow({
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`relative flex flex-wrap items-center gap-x-2 rounded-xl border bg-surface p-2 ${isDragging ? 'z-10 border-primary shadow-card' : 'border-border'}`}
+      className={`backlog-row relative flex flex-wrap items-center gap-x-2 rounded-xl border bg-surface p-2 ${isDragging ? 'z-10 border-primary shadow-card' : 'border-border'}`}
     >
       {data.manage && !filtered && (
         <button

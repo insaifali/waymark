@@ -74,7 +74,7 @@ const fixtures = new Map<string, unknown>([
   ],
   ['/api/workspace/member', [project]],
   ['/api/notifications', { unread: 0, items: [] }],
-  ['/api/privacy', { theme: 'system', company: null, owned: [] }],
+  ['/api/privacy', { theme: null, company: null, owned: [] }],
   ['/api/issues/member/' + key + '/board', board],
 ]);
 const site = 'http://localhost:5173';

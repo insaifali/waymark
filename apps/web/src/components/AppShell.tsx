@@ -14,7 +14,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   CircleHelp,
-  ShieldCheck,
   UsersRound,
   Bell,
   CalendarDays,
@@ -29,7 +28,6 @@ import {
   Settings,
   X,
 } from 'lucide-react';
-import { ThemeToggle } from '../theme/ThemeToggle';
 import { cn } from '../lib/cn';
 import { Avatar } from './Avatar';
 import { can, type OrgRole } from '@waymark/core';
@@ -42,15 +40,56 @@ const mainNav = [
   { label: 'Calendar', icon: CalendarDays, to: '/calendar' },
   { label: 'Members', icon: UsersRound, to: '/members' },
   { label: 'Notifications', icon: Bell, to: '/notifications' },
-  { label: 'Privacy & account', icon: ShieldCheck, to: '/settings/privacy' },
-  { label: 'Settings / Mail', icon: Settings, to: '/settings/mail' },
+  { label: 'Settings', icon: Settings, to: '/settings' },
   { label: 'Help', icon: CircleHelp, to: '/help' },
   { label: 'Search', icon: Search, to: '/search' },
 ];
+const projectLimit = 5;
+
+function useProjectShortcuts(projects: WorkspaceProject[], membership: string, pathname: string) {
+  const storageKey = 'waymark-recent-projects:' + membership;
+  const [recent, setRecent] = useState<string[]>(() => {
+    try {
+      const ids: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
+      return Array.isArray(ids)
+        ? ids.filter((id) => typeof id === 'string').slice(0, projectLimit)
+        : [];
+    } catch {
+      return [];
+    }
+  });
+  const key = /^\/projects\/([^/]+)\//.exec(pathname)?.[1];
+  const current = projects.find((project) => project.key === key)?.id;
+  if (current && recent[0] !== current) {
+    setRecent([current, ...recent.filter((id) => id !== current)].slice(0, projectLimit));
+  }
+  useEffect(() => {
+    if (!recent.length) return;
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(recent));
+    } catch {
+      // Keep recent projects available for this session when storage is disabled.
+    }
+  }, [recent, storageKey]);
+
+  if (projects.length <= projectLimit) return projects;
+  const available = new Map(projects.map((project) => [project.id, project]));
+  const shortcuts = new Set<WorkspaceProject>();
+  for (const id of recent) {
+    const project = available.get(id);
+    if (project) shortcuts.add(project);
+  }
+  for (const project of projects) {
+    if (shortcuts.size >= projectLimit) break;
+    shortcuts.add(project);
+  }
+  return Array.from(shortcuts);
+}
+
 interface Navigation {
+  shortcuts: WorkspaceProject[];
   compact?: boolean;
   projects: WorkspaceProject[];
-  manageMail: boolean;
   create: boolean;
   onNavigate?: () => void;
 }
@@ -100,7 +139,7 @@ export function Logo() {
   );
 }
 
-function Sidebar({ compact = false, onNavigate, manageMail, projects, create }: Navigation) {
+function Sidebar({ compact = false, onNavigate, projects, shortcuts, create }: Navigation) {
   const unread = projects.reduce((n, p) => n + p.unread, 0);
   const list = useRef<HTMLDivElement>(null);
   const end = useRef<HTMLSpanElement>(null);
@@ -128,55 +167,53 @@ function Sidebar({ compact = false, onNavigate, manageMail, projects, create }: 
       >
         <div className="relative flex flex-col gap-4 px-3 pb-20 pt-4">
           <ul className="space-y-1">
-            {mainNav
-              .filter((item) => manageMail || item.icon !== Settings)
-              .map(({ label, icon: Icon, to }) => (
-                <li key={to} className={Icon === Search ? 'xl:hidden' : undefined}>
-                  <NavLink
-                    end
-                    to={to}
-                    data-nav={to.slice(1) || 'home'}
-                    aria-label={compact ? label : undefined}
-                    onClick={onNavigate}
-                    className={({ isActive }) =>
-                      cn(
-                        'flex h-11 items-center gap-3 rounded-xl px-3 font-semibold',
-                        isActive ? 'bg-ink text-ink-fg' : 'hover:bg-surface-2',
-                      )
-                    }
-                  >
-                    <Icon
-                      size={18}
-                      aria-hidden
-                      className={cn(
-                        Icon === MessagesSquare && 'text-success',
-                        Icon === ListChecks && 'text-sky-ink',
-                        Icon === CalendarDays && 'text-rose-ink',
-                        Icon === UsersRound && 'text-primary',
-                        Icon === CircleHelp && 'text-success',
-                        Icon === Bell && 'text-amber-ink',
-                      )}
-                    />
-                    {!compact && label}
-                    {to === '/chats' && unread > 0 && (
-                      <span
-                        className={cn(
-                          'rounded-full bg-primary px-2 text-xs text-primary-fg',
-                          compact ? 'absolute right-0 top-0' : 'ml-auto',
-                        )}
-                      >
-                        {unread}
-                      </span>
+            {mainNav.map(({ label, icon: Icon, to }) => (
+              <li key={to} className={Icon === Search ? 'xl:hidden' : undefined}>
+                <NavLink
+                  end={to !== '/settings'}
+                  to={to}
+                  data-nav={to.slice(1) || 'home'}
+                  aria-label={compact ? label : undefined}
+                  onClick={onNavigate}
+                  className={({ isActive }) =>
+                    cn(
+                      'flex h-11 items-center gap-3 rounded-xl px-3 font-semibold',
+                      isActive ? 'bg-ink text-ink-fg' : 'hover:bg-surface-2',
+                    )
+                  }
+                >
+                  <Icon
+                    size={18}
+                    aria-hidden
+                    className={cn(
+                      Icon === MessagesSquare && 'text-success',
+                      Icon === ListChecks && 'text-sky-ink',
+                      Icon === CalendarDays && 'text-rose-ink',
+                      Icon === UsersRound && 'text-primary',
+                      Icon === CircleHelp && 'text-success',
+                      Icon === Bell && 'text-amber-ink',
                     )}
-                  </NavLink>
-                </li>
-              ))}
+                  />
+                  {!compact && label}
+                  {to === '/chats' && unread > 0 && (
+                    <span
+                      className={cn(
+                        'rounded-full bg-primary px-2 text-xs text-primary-fg',
+                        compact ? 'absolute right-0 top-0' : 'ml-auto',
+                      )}
+                    >
+                      {unread}
+                    </span>
+                  )}
+                </NavLink>
+              </li>
+            ))}
           </ul>
           <section>
             {compact ? (
               <Link
                 to="/projects"
-                aria-label="Projects"
+                aria-label={projects.length > projectLimit ? 'View all projects' : 'Projects'}
                 className="grid h-11 w-full place-items-center rounded-xl hover:bg-surface-2"
               >
                 <FolderKanban size={18} />
@@ -207,7 +244,7 @@ function Sidebar({ compact = false, onNavigate, manageMail, projects, create }: 
             )}
             {projects.length ? (
               <ul>
-                {projects.map((project) => (
+                {shortcuts.map((project) => (
                   <ProjectLink
                     compact={compact}
                     project={project}
@@ -218,6 +255,19 @@ function Sidebar({ compact = false, onNavigate, manageMail, projects, create }: 
               </ul>
             ) : compact ? null : (
               <p className="px-3 text-sm text-muted">No projects yet</p>
+            )}
+            {!compact && projects.length > projectLimit && (
+              <Link
+                to="/projects"
+                onClick={onNavigate}
+                className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-primary hover:bg-primary-soft"
+              >
+                <Search size={16} aria-hidden />
+                View all projects
+                <span className="ml-auto rounded-full bg-primary-soft px-2 py-0.5 text-xs">
+                  {projects.length}
+                </span>
+              </Link>
             )}
           </section>
           <span ref={end} aria-hidden className="absolute bottom-0 left-0 size-px" />
@@ -297,13 +347,10 @@ export function AppShell({
     }
   }
   const [audioBlocked, setAudioBlocked] = useState(false);
-  const settings = useProfileSettings(
-    profile.userId,
-    companies.find((c) => c.active)?.membershipId ?? '',
-  );
-  const manageMail = can(profile.orgRole, 'org.mail.manage');
+  const membership = companies.find((c) => c.active)?.membershipId ?? '';
+  useProfileSettings(profile.userId, membership);
   const active = companies.some((c) => c.active);
-  const unread = useInbox(companies.find((c) => c.active)?.membershipId ?? '').data?.unread ?? 0;
+  const unread = useInbox(membership).data?.unread ?? 0;
   const cache = useQueryClient();
   useEffect(() => {
     if (!active) return;
@@ -349,7 +396,8 @@ export function AppShell({
   const menu = useRef<HTMLDialogElement>(null);
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
-  const navigation = { projects, manageMail, create: can(profile.orgRole, 'project.create') };
+  const shortcuts = useProjectShortcuts(projects, membership, pathname);
+  const navigation = { projects, shortcuts, create: can(profile.orgRole, 'project.create') };
   useEffect(() => {
     const desktop = matchMedia('(min-width: 1280px)');
     const close = () => {
@@ -450,7 +498,6 @@ export function AppShell({
             </form>
           )}
           <div className="ml-auto flex items-center gap-2 md:gap-3">
-            <ThemeToggle save={settings.save.mutate} disabled={settings.save.isPending} />
             {!active && (
               <Link aria-label="Help" to="/help" className="grid size-11 place-items-center">
                 <CircleHelp size={18} />
@@ -458,18 +505,9 @@ export function AppShell({
             )}
             {!active && (
               <Link
-                aria-label="Privacy & account"
-                className="grid size-11 place-items-center"
-                to="/settings/privacy"
-              >
-                <ShieldCheck size={18} />
-              </Link>
-            )}
-            {manageMail && (
-              <Link
-                to="/settings/mail"
+                to="/settings"
                 aria-label="Settings"
-                className="hidden size-11 items-center justify-center rounded-lg hover:bg-surface-2 sm:inline-flex"
+                className="grid size-11 place-items-center"
               >
                 <Settings size={19} aria-hidden />
               </Link>
@@ -481,7 +519,10 @@ export function AppShell({
             >
               <Bell size={19} aria-hidden />
               {unread > 0 && (
-                <span className="absolute right-0 top-0 min-w-5 rounded-full bg-primary px-1 text-center text-xs font-bold leading-5 text-primary-fg">
+                <span
+                  key={unread}
+                  className="notification-count absolute right-0 top-0 min-w-5 rounded-full bg-primary px-1 text-center text-xs font-bold leading-5 text-primary-fg"
+                >
                   {unread > 99 ? '99+' : unread}
                 </span>
               )}
@@ -540,11 +581,6 @@ export function AppShell({
               <X size={16} />
             </button>
           </div>
-        )}
-        {settings.save.isError && (
-          <p role="alert" className="bg-surface p-2">
-            Could not save your theme. Try again.
-          </p>
         )}
         {signOutFailed && (
           <p role="alert" className="bg-surface p-2">

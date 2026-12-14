@@ -303,6 +303,7 @@ model Issue {
   version        Int            @default(1) // bumps on every write; used for live-update ordering
   reporterId     String
   reporter       User           @relation("Reporter", fields: [reporterId], references: [id])
+  handedOff      Boolean        @default(false)
   assigneeId     String?
   assignee       User?          @relation("Assignee", fields: [assigneeId], references: [id])
   parentId       String?

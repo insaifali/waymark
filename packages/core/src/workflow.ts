@@ -14,8 +14,9 @@ export interface TransitionInput {
   transitions: TransitionRule[];
   fromStatusId: string;
   toStatusId: string;
+  toCategory?: string;
   actor: { userId: string; orgRole: OrgRole };
-  issue: { assigneeId: string | null; storyPoints: number | null };
+  issue: { handedOff?: boolean; assigneeId: string | null; storyPoints: number | null };
 }
 
 export type TransitionResult = { ok: true } | { ok: false; reason: string };
@@ -28,6 +29,9 @@ export function canTransition(input: TransitionInput): TransitionResult {
   const { transitions, fromStatusId, toStatusId, actor, issue } = input;
   if (actor.orgRole === 'viewer') return { ok: false, reason: 'Viewers can’t move issues.' };
   if (fromStatusId === toStatusId) return { ok: true }; // reorder inside a column
+
+  if (input.toCategory === 'done' && issue.handedOff && issue.assigneeId !== actor.userId)
+    return { ok: false, reason: 'Only the current assignee can complete a handed-off issue.' };
 
   const rule = transitions.find(
     (t) => t.fromStatusId === fromStatusId && t.toStatusId === toStatusId,

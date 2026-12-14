@@ -15,7 +15,7 @@ import { Avatar } from '../components/Avatar';
 import { api } from '../lib/api';
 
 const field =
-  'h-12 w-full rounded-xl border border-muted/40 bg-surface px-3 text-base sm:text-sm focus:border-primary';
+  'h-12 w-full rounded-xl border border-muted/40 bg-surface px-3 text-base sm:text-sm';
 const primary =
   'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-bold text-primary-fg disabled:opacity-60';
 

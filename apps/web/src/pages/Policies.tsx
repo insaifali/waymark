@@ -23,7 +23,7 @@ const privacy = [
   ],
   [
     'Access and questions',
-    'Use Privacy & account to download your information or request deletion. Contact your workspace administrator or the operator of this installation for corrections, questions or help with shared content.',
+    'Download your information in Settings → Privacy or request deletion in Settings → Account. Contact your workspace administrator or the operator of this installation for corrections, questions or help with shared content.',
   ],
 ];
 const terms = [
@@ -64,7 +64,7 @@ export function Policies({ termsPage }: { termsPage: boolean }) {
           ))}
         </article>
         <Link className="font-semibold text-primary" to="/settings/privacy">
-          Privacy & account
+          Settings → Privacy
         </Link>
       </div>
     </main>

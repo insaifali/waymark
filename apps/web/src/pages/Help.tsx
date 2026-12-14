@@ -147,7 +147,8 @@ export default function Help({
               const forProject = path.startsWith('project/');
               const href = forProject ? '/projects/' + project?.key + '/' + path.slice(8) : path;
               const visible =
-                (active || ['/settings/privacy', '/create-company'].includes(path)) &&
+                (active ||
+                  ['/settings/privacy', '/settings/account', '/create-company'].includes(path)) &&
                 (!forProject || project) &&
                 (!g.access || (g.access === 'admin' ? admin : create));
               return (

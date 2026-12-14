@@ -46,7 +46,7 @@ export function Preferences({ userId }: { userId: string }) {
   });
   return (
     <section className="page-content">
-      <h1 className="text-2xl font-bold">Notification preferences</h1>
+      <h2 className="text-2xl font-bold">Notification preferences</h2>
       <p className="mt-2 text-sm text-muted">
         Choose how Waymark reaches you across all your companies. Changes save automatically.
       </p>
@@ -80,11 +80,16 @@ export function Preferences({ userId }: { userId: string }) {
           >
             <span
               className={
-                'flex h-7 w-12 items-center rounded-full p-1 ' +
-                (enabled ? 'justify-end bg-primary' : 'bg-muted')
+                'flex h-7 w-12 items-center rounded-full p-1 motion-safe:transition-colors ' +
+                (enabled ? 'bg-primary' : 'bg-muted')
               }
             >
-              <span className="size-5 rounded-full bg-white shadow-sm" />
+              <span
+                className={
+                  'size-5 rounded-full bg-white shadow-sm motion-safe:transition-transform motion-safe:duration-200 ' +
+                  (enabled ? 'translate-x-5' : '')
+                }
+              />
             </span>
           </button>
         </div>

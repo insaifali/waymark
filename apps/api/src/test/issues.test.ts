@@ -23,8 +23,9 @@ const auth = createAuth(env, async (mail) => {
 });
 const client = request(createApp({ auth, webOrigin: env.WEB_ORIGIN, checkDb: async () => true }));
 const email = randomUUID() + '@example.test';
+const qaEmail = randomUUID() + '@example.test';
 afterAll(async () => {
-  await db.user.deleteMany({ where: { email } });
+  await db.user.deleteMany({ where: { email: { in: [email, qaEmail] } } });
   await db.$disconnect();
 });
 
@@ -199,6 +200,183 @@ it('isolates issues and rejects stale, foreign and unauthorized writes', async (
       toValue: 'Done',
       actor: { name: 'Project test' },
     });
+    await auth.api.signUpEmail({ body: { email: qaEmail, password, name: 'QA member' } });
+    await auth.api.verifyEmail({ query: { token } });
+    const { id: qaId } = await db.user.findUniqueOrThrow({ where: { email: qaEmail } });
+    const qa = await db.member.create({
+      data: scoped(orgId, { userId: qaId, role: 'member' as const }),
+    });
+    await db.projectMember.create({
+      data: scoped(orgId, { projectId: a.ids.project, userId: qaId, role: 'viewer' as const }),
+    });
+    const qaLogin = await auth.api.signInEmail({
+      body: { email: qaEmail, password },
+      asResponse: true,
+    });
+    const qaPost = (command: object) =>
+      client
+        .post('/api/issues/' + qa.id + '/TST/1')
+        .set({
+          Origin: env.WEB_ORIGIN,
+          Cookie: qaLogin.headers
+            .getSetCookie()
+            .map((c) => c.split(';')[0])
+            .join('; '),
+        })
+        .send(command);
+    const handoff = {
+      action: 'handoff',
+      note: '  Please test adding a second item to the cart.  ',
+      version: 1,
+      statusId: a.statusId,
+      assigneeId: qaId,
+    };
+    await post(3, handoff).expect(403);
+    await db.projectMember.create({ data: scoped(orgId, { userId, projectId: a.ids.project }) });
+    await db.issue.update({
+      where: scoped(orgId, { id: a.ids.issue }),
+      data: { assigneeId: userId },
+    });
+    await post(1, handoff).expect(400);
+    await db.projectMember.updateMany({
+      where: scoped(orgId, { projectId: a.ids.project, userId: qaId }),
+      data: { role: 'member' },
+    });
+    for (const note of [undefined, '', '   ', '@QA member', '\u200b']) {
+      await post(1, { ...handoff, note }).expect(400);
+    }
+    await post(1, { ...handoff, assigneeId: b.auth.userId }).expect(400);
+    await post(1, { ...handoff, statusId: done.id }).expect(400);
+    await post(1, { ...handoff, version: 5 }).expect(409);
+    const review = await db.workflowStatus.create({
+      data: scoped(orgId, {
+        workflowId,
+        name: 'QA',
+        category: 'in_progress' as const,
+        position: 2,
+      }),
+    });
+    await post(1, { ...handoff, statusId: review.id }).expect(403);
+    await db.workflowTransition.createMany({
+      data: [
+        scoped(orgId, { workflowId, fromStatusId: a.statusId, toStatusId: review.id }),
+        scoped(orgId, { workflowId, fromStatusId: review.id, toStatusId: done.id }),
+      ],
+    });
+    await post(1, { ...handoff, statusId: review.id }).expect(200);
+    const handed = await client
+      .get(base + 1)
+      .set(headers)
+      .expect(200);
+    expect(handed.body.issue).toMatchObject({
+      assigneeId: qaId,
+      statusId: review.id,
+      handedOff: true,
+      version: 2,
+    });
+    expect(handed.body.issue.activities).toContainEqual(
+      expect.objectContaining({ type: 'Handed off', toValue: 'QA member' }),
+    );
+    expect(handed.body.issue.comments).toMatchObject([
+      {
+        body: '@QA member Please test adding a second item to the cart.',
+        mentions: [qaId],
+        mine: true,
+      },
+    ]);
+    await post(1, { ...move, version: 2 }).expect(403);
+    await post(1, {
+      action: 'edit',
+      fields: { version: 2, assigneeId: userId },
+      labels: [],
+    }).expect(403);
+    await client
+      .patch('/api/issues/' + a.ids.issue + '/move')
+      .set(headers)
+      .send({ toStatusId: done.id, version: 2, beforeId: null, afterId: null })
+      .expect(403);
+    expect(
+      await db.notification.count({
+        where: scoped(orgId, { userId: qaId, event: 'issue.assigned' }),
+      }),
+    ).toBe(1);
+    await qaPost({
+      ...handoff,
+      note: '@Project test The quantity stays at one. Please fix the counter.',
+      statusId: review.id,
+      assigneeId: userId,
+      version: 2,
+    }).expect(200);
+    await qaPost({ ...move, version: 3 }).expect(403);
+    await post(1, { ...handoff, statusId: review.id, version: 3 }).expect(200);
+    await qaPost({ ...move, version: 4 }).expect(200);
+    const completed = await client
+      .get(base + 1)
+      .set(headers)
+      .expect(200);
+    expect(completed.body.issue.comments).toHaveLength(3);
+    expect(completed.body.issue.comments[1]).toMatchObject({
+      body: '@Project test The quantity stays at one. Please fix the counter.',
+      mentions: [userId],
+      mine: false,
+    });
+    await db.projectMember.deleteMany({
+      where: scoped(orgId, { userId, projectId: a.ids.project }),
+    });
+    const png = { name: 'screen.png', content: 'iVBORw0KGgo=' };
+    const jpg = { name: 'reference.jpg', content: '/9j/' };
+    const withImages = { ...create, images: [png, jpg] };
+    const count = () => db.issue.count({ where: scoped(orgId, {}) });
+    const before = await count();
+    await post(0, { ...create, images: [png, { ...jpg, content: 'YWJj' }] }).expect(400);
+    await post(0, { ...create, images: [{ name: 'document.pdf', content: 'JVBERi0=' }] }).expect(
+      400,
+    );
+    await post(0, { ...create, images: [{ ...png, name: '../bad.png' }] }).expect(400);
+    await post(0, { ...create, images: Array(7).fill(png) }).expect(400);
+    expect(await count()).toBe(before);
+    const created = await post(0, withImages).expect(200);
+    const n = Number(created.body.key.split('-')[1]);
+    const issueFiles = () =>
+      db.attachment.findMany({
+        where: scoped(orgId, { issue: { projectId: a.ids.project, number: n } }),
+      });
+    try {
+      expect(await issueFiles()).toHaveLength(2);
+      const detail = await client
+        .get(base + n)
+        .set(headers)
+        .expect(200);
+      expect(
+        detail.body.issue.attachments.map((f: { fileName: string }) => f.fileName).sort(),
+      ).toEqual(['reference.jpg', 'screen.png']);
+      expect(
+        detail.body.issue.activities.filter((a: { type: string }) => a.type === 'File attached'),
+      ).toHaveLength(2);
+      const edit = {
+        action: 'edit',
+        fields: { version: 1, title: 'Updated issue' },
+        labels: [],
+        images: [{ ...png, name: 'updated.png' }],
+      };
+      await post(n, { ...edit, images: [png, { ...jpg, content: 'YWJj' }] }).expect(400);
+      expect(await issueFiles()).toHaveLength(2);
+      await post(n, edit).expect(200);
+      await post(n, edit).expect(409);
+      const saved = await client
+        .get(base + n)
+        .set(headers)
+        .expect(200);
+      expect(saved.body.issue.title).toBe('Updated issue');
+      expect((await issueFiles()).map((file) => file.fileName).sort()).toEqual([
+        'reference.jpg',
+        'screen.png',
+        'updated.png',
+      ]);
+    } finally {
+      for (const file of await issueFiles())
+        await rm(join(homedir(), '.waymark', 'attachments', file.storageKey), { force: true });
+    }
     await db.member.update({ where: scoped(orgId, { id: actor.id }), data: { role: 'viewer' } });
     await client
       .get(base + 2)
@@ -210,6 +388,7 @@ it('isolates issues and rejects stale, foreign and unauthorized writes', async (
       .set(headers)
       .expect(200);
     await post(0, create).expect(403);
+    await post(0, withImages).expect(403);
   } finally {
     await a.cleanup();
     await b.cleanup();

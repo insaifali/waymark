@@ -1,0 +1,1 @@
+ALTER TABLE "Issue" ADD COLUMN "handedOff" BOOLEAN NOT NULL DEFAULT false;

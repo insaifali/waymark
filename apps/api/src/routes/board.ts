@@ -79,6 +79,7 @@ boardRoutes.patch('/:id/move', requireOrg('issue.move'), async (req, res) => {
     });
     const allowed = canTransition({
       transitions,
+      toCategory: next.category,
       fromStatusId: issue.statusId,
       toStatusId,
       actor: { userId, orgRole: role },

@@ -31,7 +31,6 @@
   --wm-danger: #d92d4a;
   --wm-warning: #b7791f;
   --wm-shadow: 0 2px 4px rgb(30 45 102 / 0.035), 0 7px 20px rgb(44 57 116 / 0.055);
-  --wm-focus: 0 0 0 3px rgb(77 93 250 / 0.35);
   --wm-sprint: #5035c4;
   --wm-sprint-fg: #fff;
   --wm-amber-ink: #884008;
@@ -66,7 +65,6 @@
   --wm-danger: #ff6b81;
   --wm-warning: #f2c14e;
   --wm-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 20px rgb(0 0 0 / 0.35);
-  --wm-focus: 0 0 0 3px rgb(111 124 255 / 0.45);
   --wm-amber-ink: #ffca81;
   --wm-sky-ink: #91caff;
   --wm-rose-ink: #ff9bc3;
@@ -117,17 +115,19 @@ body {
 
 :focus-visible {
   outline: none;
-  box-shadow: var(--wm-focus);
-  border-radius: 8px;
 }
 
-.issue-composer:has(textarea:focus) {
-  border-color: var(--wm-primary);
-  box-shadow: var(--wm-focus);
-}
-
-.issue-composer textarea:focus-visible {
-  box-shadow: none;
+/* Keep a single keyboard indicator around compound fields, including hidden file inputs. */
+:root:not([data-pointer])
+  :is(
+    :focus-visible:not(.sr-only, .issue-composer textarea, .chat-composer textarea, #handoff-note),
+    label:has(input.sr-only:focus-visible),
+    .issue-composer:has(textarea:focus-visible),
+    .chat-composer:has(textarea:focus-visible),
+    span:has(> #handoff-note:focus-visible)
+  ) {
+  outline: 2px solid var(--wm-muted);
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -163,23 +163,6 @@ body {
   border-radius: 999px;
 }
 
-@media (max-width: 767px) {
-  .theme-toggle::after {
-    content: '';
-    position: absolute;
-    inset: -4px 0;
-  }
-}
-
-.theme-toggle {
-  background: color-mix(in srgb, var(--wm-accent-orange) 32%, var(--wm-surface));
-}
-
-.theme-toggle[aria-checked='true'] {
-  background: var(--wm-primary-soft);
-  color: var(--wm-primary);
-}
-
 @keyframes arrive {
   from {
     opacity: 0;
@@ -201,12 +184,6 @@ body {
     transform: translateX(-100%);
   }
 }
-@keyframes turn {
-  from {
-    transform: rotate(-55deg) scale(0.7);
-  }
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .workspace-menu[open] > aside {
     animation: drawer-in 200ms ease-out;
@@ -229,10 +206,6 @@ body {
     animation: check-in 280ms ease-out;
   }
 
-  .theme-toggle svg {
-    animation: turn 300ms ease-out;
-  }
-
   :where(body, .bg-bg, .bg-surface, .bg-surface-2, button, nav a, .sprint-card svg) {
     transition:
       background-color 180ms,
@@ -241,7 +214,7 @@ body {
       translate 180ms;
   }
 
-  button:active {
+  button:enabled:active:not(.touch-none) {
     translate: 0 1px;
   }
 }
@@ -534,7 +507,7 @@ select:enabled {
   );
 }
 .issue-tile,
-.project-directory a {
+.project-directory li > a:first-child {
   background-image: linear-gradient(
     112deg,
     color-mix(in srgb, var(--tone, var(--wm-primary)) 9%, transparent),
@@ -547,7 +520,7 @@ select:enabled {
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   a:hover .issue-tile,
-  .project-directory a:hover {
+  .project-directory li > a:first-child:hover {
     transform: translateY(-2px);
     outline-color: color-mix(in srgb, var(--tone, var(--wm-primary)) 38%, transparent);
   }
@@ -555,7 +528,7 @@ select:enabled {
 .project-directory.project-cards {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
 }
-.project-cards li > a {
+.project-cards li > a:first-child {
   border-top: 3px solid var(--tone, var(--wm-primary));
 }
 .creation-page {
@@ -669,14 +642,13 @@ select:enabled {
 /* Shared accents for workspace navigation and page backgrounds. */
 [data-nav='home'],
 [data-view='home'],
-[data-nav='settings/mail'],
+[data-nav='settings'],
 [data-view='mail'] {
   --section-color: var(--wm-accent-purple);
   --section-ink: var(--wm-primary);
 }
 [data-nav='my-work'],
 [data-view='my-work'],
-[data-nav='settings/privacy'],
 [data-view='privacy'],
 [data-view='board'] {
   --section-color: var(--wm-accent-blue);
@@ -897,7 +869,7 @@ select:enabled {
     animation: wm-fly 430ms ease-out;
   }
   dialog[open]:not(.workspace-menu) {
-    animation: wm-fade 150ms ease-out;
+    animation: wm-open 190ms cubic-bezier(0.2, 0.85, 0.3, 1);
   }
   dialog[open]::backdrop {
     animation: wm-fade 160ms ease-out;
@@ -979,27 +951,220 @@ select:enabled {
 .project-chat .chat-bubble blockquote {
   overflow-wrap: anywhere;
 }
-.chat-composer:focus-within {
-  border-color: var(--wm-primary);
-  box-shadow: var(--wm-focus);
-}
-.chat-composer textarea:focus-visible {
-  box-shadow: none;
-}
 @media (prefers-reduced-motion: no-preference) {
   .project-chat [role='log'] > div > div:last-child .chat-bubble {
-    animation: arrive 180ms ease-out;
+    animation: wm-message 190ms ease-out;
   }
   .project-chat header + div:not([role='log']) {
     animation: wm-fade 150ms ease-out;
   }
-  .chat-composer button svg {
+  :is(.chat-composer, .issue-composer) button svg {
     transition: transform 160ms ease-out;
   }
-  .chat-composer button[type='submit']:enabled:hover svg {
+  :is(.chat-composer, .issue-composer)
+    button[type='submit']:enabled:is(:hover, :focus-visible)
+    svg {
     transform: translate(2px, -2px);
   }
   .chat-composer button[type='button']:hover svg {
     transform: rotate(-12deg);
+  }
+}
+
+/* Short, one-shot feedback. Never move the sortable wrappers or the calendar grid
+   (deadline details use fixed positioning inside it). */
+@keyframes wm-open {
+  from {
+    opacity: 0;
+    translate: 0 5px;
+    scale: 0.98;
+  }
+}
+@keyframes wm-message {
+  from {
+    opacity: 0;
+    translate: var(--entry-x, -4px) 6px;
+    scale: 0.97;
+  }
+}
+@keyframes wm-month {
+  from {
+    opacity: 0.4;
+    translate: var(--entry-x) 0;
+  }
+}
+@keyframes wm-reveal {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes wm-tap {
+  0% {
+    scale: 0.94;
+  }
+  60% {
+    scale: 1.018;
+  }
+}
+@keyframes wm-check {
+  from {
+    stroke-dashoffset: 18;
+  }
+}
+@keyframes wm-ring {
+  25% {
+    rotate: 12deg;
+  }
+  55% {
+    rotate: -9deg;
+  }
+  80% {
+    rotate: 4deg;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Press feedback applies to the link variants of our buttons as well. */
+  :is(
+    button[data-slot='button'],
+    button[type='submit'],
+    a.bg-primary,
+    a.bg-primary-soft,
+    .sidebar-links a,
+    .project-tabs a
+  ) {
+    transition:
+      scale 150ms ease-out,
+      background-color 150ms,
+      color 150ms,
+      opacity 150ms,
+      translate 150ms;
+  }
+  :is(
+    button[data-slot='button']:enabled,
+    button[type='submit']:enabled,
+    a.bg-primary,
+    a.bg-primary-soft,
+    .sidebar-links a,
+    .project-tabs a
+  ):active {
+    scale: 0.975;
+    transition-duration: 70ms;
+  }
+  .settings-tabs a[aria-current='page'] svg {
+    animation: wm-pop 220ms ease-out;
+  }
+  #password-checks input:checked + svg path {
+    stroke-dasharray: 18;
+    animation: wm-check 220ms ease-out;
+  }
+  :is(
+    button[aria-pressed='true'],
+    input[type='checkbox']:checked:focus,
+    input[type='radio']:checked:focus
+  ) {
+    animation: wm-tap 185ms ease-out;
+  }
+  :is(input, textarea, select, .issue-composer, .chat-composer) {
+    transition:
+      border-color 140ms,
+      box-shadow 140ms,
+      background-color 140ms;
+  }
+  select + svg {
+    transition:
+      color 140ms,
+      translate 140ms;
+  }
+  select:focus-visible + svg {
+    color: var(--wm-primary);
+    translate: 0 2px;
+  }
+  :is([role='alert'], [role='status']:not(:empty), .message-actions, .chat-drop) {
+    animation: arrive 155ms ease-out;
+  }
+  .notification-count,
+  .sidebar-links section a[aria-current='page'] svg {
+    animation: wm-pop 240ms ease-out;
+  }
+  .project-options,
+  .deadline-details,
+  .mention-menu,
+  .issue-composer [role='listbox'] {
+    animation: wm-open 145ms ease-out;
+    transform-origin: top right;
+  }
+  .mention-menu,
+  .issue-composer [role='listbox'] {
+    transform-origin: bottom left;
+  }
+
+  .board-lane {
+    transition:
+      border-color 130ms,
+      background-color 130ms;
+  }
+  .board-lane[data-highlight] h3,
+  .calendar-month time[aria-current='date'] {
+    animation: wm-pop 230ms ease-out;
+  }
+  .calendar-month,
+  .issue-workspace [role='region'] {
+    animation: wm-fade 165ms ease-out;
+  }
+  .month-label[data-direction='1'] {
+    --entry-x: 12px;
+  }
+  .month-label[data-direction='-1'] {
+    --entry-x: -12px;
+  }
+  .month-label:not([data-direction='0']) {
+    animation: wm-month 185ms ease-out;
+  }
+  .report-trend,
+  progress {
+    animation: wm-reveal 460ms cubic-bezier(0.22, 0.7, 0.28, 1);
+  }
+  .comment-bubble:last-child > div:last-child {
+    animation: wm-message 190ms ease-out;
+    transform-origin: bottom left;
+  }
+  .chat-bubble[data-mine='true'],
+  .comment-bubble[data-mine='true'] > div:last-child {
+    --entry-x: 4px;
+    transform-origin: bottom right;
+  }
+  :is(.chat-composer, .issue-composer) button[type='submit']:enabled {
+    animation: wm-pop 210ms ease-out;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .workspace-frame header a:hover > .lucide-bell {
+      transform-origin: 50% 18%;
+      animation: wm-ring 370ms ease-out;
+    }
+    :is(.board-card, .backlog-row) .cursor-grab svg,
+    .calendar-month button > svg,
+    .project-directory a > span:first-child svg,
+    .sidebar-panel a > .lucide-plus {
+      transition:
+        scale 150ms,
+        rotate 180ms,
+        color 150ms;
+    }
+    :is(.board-card, .backlog-row) .cursor-grab:enabled:hover svg {
+      color: var(--wm-primary);
+      scale: 1.14;
+    }
+    .calendar-month button:hover > svg,
+    .project-directory a:hover > span:first-child svg {
+      rotate: -8deg;
+      scale: 1.12;
+    }
+    .sidebar-panel a:hover > .lucide-plus {
+      rotate: 90deg;
+    }
   }
 }

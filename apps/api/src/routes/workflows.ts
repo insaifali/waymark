@@ -129,7 +129,17 @@ async function handle(req: import('express').Request, res: import('express').Res
               });
               if (existing.count && existing.category !== fields.category) {
                 const where = scoped(org, { projectId, statusId: existing.id });
-                const affected = await tx.issue.findMany({ where, select: { id: true } });
+                const affected = await tx.issue.findMany({
+                  where,
+                  select: { id: true, handedOff: true, assigneeId: true },
+                });
+                if (
+                  fields.category === 'done' &&
+                  affected.some((i) => i.handedOff && i.assigneeId !== userId)
+                )
+                  throw forbidden(
+                    'Move handed-off issues out of this status before changing it to Done.',
+                  );
                 await tx.issue.updateMany({
                   where,
                   data: {
@@ -199,7 +209,13 @@ async function handle(req: import('express').Request, res: import('express').Res
               const moving = await tx.issue.findMany({
                 where: scoped(org, { projectId, statusId: source.id }),
                 orderBy: [{ rank: 'asc' }, { number: 'asc' }],
-                select: { id: true, version: true, assigneeId: true, storyPoints: true },
+                select: {
+                  id: true,
+                  version: true,
+                  handedOff: true,
+                  assigneeId: true,
+                  storyPoints: true,
+                },
               });
               const last = await tx.issue.findFirst({
                 where: scoped(org, { projectId, statusId: dest.id }),
@@ -212,6 +228,7 @@ async function handle(req: import('express').Request, res: import('express').Res
                   transitions,
                   fromStatusId: source.id,
                   toStatusId: dest.id,
+                  toCategory: dest.category,
                   actor: { userId, orgRole: actor.role },
                   issue,
                 });

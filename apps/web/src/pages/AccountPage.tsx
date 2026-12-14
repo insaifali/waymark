@@ -19,7 +19,6 @@ import {
   resetPasswordFormSchema,
   verifyEmailSchema,
 } from '@waymark/shared';
-import { ThemeToggle } from '../theme/ThemeToggle';
 import { Logo } from '../components/AppShell';
 import { AccountLandscape } from '../components/AccountLandscape';
 import { API_URL } from '../lib/api';
@@ -142,7 +141,7 @@ export function AccountPage({ path }: { path: AccountPath }) {
   }
   const link = 'font-bold text-primary underline-offset-4 hover:underline focus-visible:underline';
   const field =
-    'mt-2 h-12 w-full rounded-xl border border-muted/40 bg-surface pl-11 pr-3 text-base sm:text-sm font-medium placeholder:text-muted/80 hover:border-muted focus:border-primary focus:shadow-[var(--wm-focus)] transition-colors';
+    'mt-2 h-12 w-full rounded-xl border border-muted/40 bg-surface pl-11 pr-3 text-base sm:text-sm font-medium placeholder:text-muted/80 hover:border-muted transition-colors';
   return (
     <div className="account-entry grid min-h-dvh bg-surface lg:grid-cols-[53%_47%]">
       <div
@@ -154,7 +153,6 @@ export function AccountPage({ path }: { path: AccountPath }) {
           <nav className="flex items-center gap-3 text-xs font-semibold text-muted">
             <a href="/privacy">Privacy</a>
             <a href="/terms">Terms</a>
-            <ThemeToggle />
           </nav>
         </header>
         <main className="my-auto w-full px-6 pt-5 pb-16 sm:px-10 lg:pb-16">

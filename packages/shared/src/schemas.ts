@@ -186,6 +186,16 @@ const bodyText = (max: number) =>
 export const editCommentSchema = z.object({
   body: bodyText(10000).transform((value) => value.trim()),
 });
+// A pasted recipient mention must not count as the handoff instructions.
+export function handoffNote(text: string, name: string) {
+  const prefix = '@' + name;
+  const trimmed = text.trim();
+  const note =
+    trimmed.startsWith(prefix) && !/[\p{L}\p{N}_]/u.test(trimmed[prefix.length] ?? '')
+      ? trimmed.slice(prefix.length).replace(/^[\s,:]+/u, '')
+      : trimmed;
+  return /[^\s\p{Cc}\p{Cf}]/u.test(note) ? note : '';
+}
 export const createCommentSchema = editCommentSchema.extend({ issueId: id });
 
 const dates = { startDate: z.iso.date(), endDate: z.iso.date() };
@@ -368,11 +378,38 @@ export const issuePath = membershipSchema.extend({
     .transform(Number),
 });
 const labels = z.array(z.string().trim().min(1).max(32)).max(10);
+export const issueImageLimit = 6;
+export const issueFileBytes = 2 * 1024 * 1024;
+const issueFile = z.strictObject({
+  name: z
+    .string()
+    .max(140)
+    .regex(/^[\p{L}\p{N} _().-]+$/u),
+  content: z.base64().max(2796204),
+});
+const referenceImages = z.array(issueFile).max(issueImageLimit).optional();
 export const issueCommand = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('deleteAttachment'), version, attachmentId: id }),
-  z.strictObject({ action: z.literal('create'), fields: createIssueSchema.strict(), labels }),
-  z.strictObject({ action: z.literal('edit'), fields: updateIssueSchema.strict(), labels }),
+  z.strictObject({
+    action: z.literal('create'),
+    fields: createIssueSchema.strict(),
+    labels,
+    images: referenceImages,
+  }),
+  z.strictObject({
+    action: z.literal('edit'),
+    fields: updateIssueSchema.strict(),
+    labels,
+    images: referenceImages,
+  }),
   z.strictObject({ action: z.literal('comment'), version, ...editCommentSchema.shape }),
+  z.strictObject({
+    action: z.literal('handoff'),
+    version,
+    assigneeId: id,
+    statusId: id,
+    note: editCommentSchema.shape.body,
+  }),
   z.strictObject({ action: z.literal('status'), version, statusId: id }),
   z.strictObject({
     action: z.literal('link'),
@@ -383,11 +420,7 @@ export const issueCommand = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('attach'),
     version,
-    name: z
-      .string()
-      .max(140)
-      .regex(/^[\p{L}\p{N} _().-]+$/u),
-    content: z.base64().max(2796204),
+    ...issueFile.shape,
   }),
 ]);
 export type IssueCommand = z.infer<typeof issueCommand>;
@@ -410,7 +443,7 @@ export type IssuePageData = {
   projectId: string;
   editable: boolean;
   people: Person[];
-  statuses: (Person & { color: z.infer<typeof statusColor> })[];
+  statuses: (Person & { category: string; color: z.infer<typeof statusColor> })[];
   options: Summary[];
   issue:
     | null
@@ -424,6 +457,9 @@ export type IssuePageData = {
         dueDate: string | null;
         parentId: string | null;
         assigneeId: string | null;
+        handedOff: boolean;
+        mine: boolean;
+        handoffRecipients: Person[];
         reporter: { name: string };
         statusId: string;
         labels: string[];

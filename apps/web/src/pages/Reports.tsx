@@ -87,7 +87,7 @@ function Burn({ sprint }: { sprint: ProjectReport['sprints'][number] }) {
           <polyline
             fill="none"
             stroke="currentColor"
-            className="text-primary"
+            className="report-trend text-primary"
             strokeWidth="3"
             strokeLinejoin="round"
             vectorEffect="non-scaling-stroke"
@@ -117,6 +117,193 @@ function Burn({ sprint }: { sprint: ProjectReport['sprints'][number] }) {
     </>
   );
 }
+const stages = [
+  { key: 'todo', label: 'To do', color: 'bg-blue' },
+  { key: 'in_progress', label: 'In progress', color: 'bg-orange' },
+  { key: 'done', label: 'Done', color: 'bg-green' },
+] as const;
+
+type FlowDay = ProjectReport['flow'][number];
+const totalIssues = (day: FlowDay) => day.todo + day.in_progress + day.done;
+
+function CumulativeFlow({ days }: { days: ProjectReport['flow'] }) {
+  const [selectedDate, setSelectedDate] = useState('');
+  const [hoverDate, setHoverDate] = useState('');
+  const latest = days.at(-1);
+  const max = Math.max(0, ...days.map(totalIssues));
+  if (!latest || !max)
+    return (
+      <section className={card}>
+        <h3 className="font-bold">Cumulative flow</h3>
+        <p className="text-sm text-muted">No issues in this project over the last 14 days.</p>
+      </section>
+    );
+  const active = days.find((day) => day.date === (hoverDate || selectedDate)) ?? latest;
+  const count = totalIssues(active);
+  const step = Math.ceil(max / 4);
+  const ticks = Math.ceil(max / step);
+  const scale = step * ticks;
+  const dateLabel = (day: FlowDay) => short(day.date) + (day === latest ? ' · Today' : '');
+  return (
+    <section className={card}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-bold">Cumulative flow</h3>
+        <span className="text-xs font-semibold text-muted">All project issues · Last 14 days</span>
+      </div>
+      <p className="text-sm text-muted">
+        Each bar shows one day. Its height is the total number of issues. The green section shows
+        how many were done by that day.
+      </p>
+      <div className="grid min-w-0 items-center gap-5 lg:grid-cols-[minmax(0,1fr)_15rem]">
+        <div className="min-w-0">
+          <div className="mb-7 flex flex-wrap items-center justify-between gap-1 text-xs text-muted">
+            <span className="font-semibold">Issues</span>
+            <span>Hover or tap a day for details</span>
+          </div>
+          <div className="relative ml-11 h-48">
+            {Array.from({ length: ticks + 1 }, (_, i) => (
+              <div
+                key={i}
+                aria-hidden
+                className="pointer-events-none absolute inset-x-0 border-t border-border"
+                style={{ bottom: (100 * i) / ticks + '%' }}
+              >
+                <span className="absolute right-full mr-2 -translate-y-1/2 whitespace-nowrap text-xs tabular-nums text-muted">
+                  {i * step}
+                </span>
+              </div>
+            ))}
+            <div
+              className="absolute inset-0 flex"
+              role="group"
+              aria-label="Daily issue counts"
+              onPointerLeave={() => setHoverDate('')}
+            >
+              {days.map((day, index) => {
+                const total = totalIssues(day);
+                const current = day === active;
+                return (
+                  <button
+                    key={day.date}
+                    type="button"
+                    aria-label={
+                      dateLabel(day) +
+                      ', ' +
+                      total +
+                      ' total, ' +
+                      day.todo +
+                      ' to do, ' +
+                      day.in_progress +
+                      ' in progress, ' +
+                      day.done +
+                      ' done'
+                    }
+                    aria-pressed={day.date === (selectedDate || latest.date)}
+                    tabIndex={day.date === (selectedDate || latest.date) ? 0 : -1}
+                    className={
+                      'flow-day relative flex min-w-0 flex-1 flex-col items-center justify-end rounded-t-lg px-px sm:px-1 ' +
+                      (current ? 'bg-primary-soft' : '')
+                    }
+                    onPointerEnter={(event) => {
+                      if (event.pointerType === 'mouse') setHoverDate(day.date);
+                    }}
+                    onFocus={() => {
+                      setHoverDate('');
+                      setSelectedDate(day.date);
+                    }}
+                    onClick={() => {
+                      setHoverDate('');
+                      setSelectedDate(day.date);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                        event.preventDefault();
+                        const next = index + (event.key === 'ArrowLeft' ? -1 : 1);
+                        const buttons =
+                          event.currentTarget.parentElement?.querySelectorAll('button');
+                        buttons?.[next]?.focus();
+                      }
+                    }}
+                  >
+                    {current && (
+                      <span
+                        aria-hidden
+                        className="pointer-events-none absolute z-10 mb-1 whitespace-nowrap rounded-md bg-ink px-1.5 py-0.5 text-xs font-bold text-ink-fg"
+                        style={{
+                          bottom: (total * 100) / scale + '%',
+                          right: day === latest && total >= 100 ? 0 : undefined,
+                        }}
+                      >
+                        {total}
+                      </span>
+                    )}
+                    <span className="flex h-full w-full max-w-12 flex-col justify-end">
+                      {stages.map(
+                        (stage) =>
+                          day[stage.key] > 0 && (
+                            <span
+                              key={stage.key}
+                              className={'first:rounded-t-sm ' + stage.color}
+                              style={{ height: (day[stage.key] * 100) / scale + '%' }}
+                            />
+                          ),
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div aria-hidden className="ml-11 mt-2 flex justify-between text-xs text-muted">
+            {[0, Math.floor(days.length / 2), days.length - 1].map((i) => (
+              <span key={i}>{short(days[i]!.date)}</span>
+            ))}
+          </div>
+        </div>
+        <div
+          className="space-y-3 rounded-2xl bg-surface-2 p-4 tabular-nums"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="font-bold">{dateLabel(active)}</h4>
+            <span className="text-sm text-muted">
+              {count} {count === 1 ? 'issue' : 'issues'}
+            </span>
+          </div>
+          <dl className="space-y-2 text-sm">
+            {stages.map((stage) => (
+              <div key={stage.key} className="flex items-center justify-between">
+                <dt className="flex items-center gap-2">
+                  <span className={'size-3 rounded-sm ' + stage.color} />
+                  {stage.label}
+                </dt>
+                <dd className="font-bold">{active[stage.key]}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="border-t border-border pt-3 text-sm font-semibold text-muted">
+            {count
+              ? Math.round((active.done * 100) / count) +
+                '% done · ' +
+                (count - active.done) +
+                ' remaining'
+              : 'No issues yet'}
+          </p>
+        </div>
+      </div>
+      <details className="text-xs text-muted">
+        <summary className="cursor-pointer font-semibold">How are these counts calculated?</summary>
+        <p className="mt-2">
+          Each issue counts once per day, starting on the day it was created. Today shows the
+          current counts. Earlier days use the last recorded status that day (UTC). Renaming or
+          removing statuses can affect past counts.
+        </p>
+      </details>
+    </section>
+  );
+}
+
 export function Reports({
   project,
   membershipId,
@@ -139,7 +326,6 @@ export function Reports({
     .slice(0, 6)
     .reverse();
   const max = Math.max(1, ...finished.map((s) => s.completed));
-  const scale = Math.max(1, ...data.flow.map((d) => d.todo + d.in_progress + d.done));
   const rows: (string | number | null)[][] = [
     [
       'Report',
@@ -264,49 +450,7 @@ export function Reports({
           )}
         </section>
       </div>
-      <section className={card}>
-        <h3 className="font-bold">Cumulative flow · Last 14 days</h3>
-        <div className="flex flex-wrap gap-4 text-xs font-semibold">
-          {['To do', 'In progress', 'Done'].map((name, i) => (
-            <span key={name} className="flex items-center gap-2">
-              <span className={'size-3 rounded-sm ' + ['bg-blue', 'bg-orange', 'bg-green'][i]} />
-              {name}
-            </span>
-          ))}
-        </div>
-        <div className="flex h-48 gap-1 sm:gap-2">
-          {data.flow.map((d, i) => (
-            <div
-              key={d.date}
-              className="flex min-w-0 flex-1 flex-col items-center gap-1"
-              title={
-                short(d.date) +
-                ' · ' +
-                d.todo +
-                ' to do, ' +
-                d.in_progress +
-                ' in progress, ' +
-                d.done +
-                ' done'
-              }
-            >
-              <div className="flex w-full flex-1 flex-col justify-end overflow-hidden rounded-md bg-surface-2">
-                <div className="bg-blue" style={{ height: (d.todo * 100) / scale + '%' }} />
-                <div
-                  className="bg-orange"
-                  style={{ height: (d.in_progress * 100) / scale + '%' }}
-                />
-                <div className="bg-green" style={{ height: (d.done * 100) / scale + '%' }} />
-              </div>
-              <span className="text-xs text-muted">{i % 2 === 0 ? '' : d.date.slice(-2)}</span>
-            </div>
-          ))}
-        </div>
-        <p className="text-xs text-muted">
-          Daily issue counts in UTC, reconstructed from recorded moves and current status
-          categories. Renamed or removed statuses may affect earlier counts.
-        </p>
-      </section>
+      <CumulativeFlow days={data.flow} />
       <details className={card}>
         <summary className="cursor-pointer font-semibold text-primary">View report data</summary>
         <div className="overflow-auto">

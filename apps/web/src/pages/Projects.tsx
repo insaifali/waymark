@@ -12,6 +12,7 @@ import {
   Plus,
   UsersRound,
   Settings2,
+  Search,
   RotateCcw,
   UserMinus,
 } from 'lucide-react';
@@ -31,7 +32,7 @@ import { Card, CardTitle, CardDescription } from '../components/ui/card';
 import { NotFound } from './Workspace';
 
 const field =
-  'mt-2 w-full min-w-0 rounded-xl border border-muted/40 bg-surface px-3 py-3 text-base font-medium focus:border-primary sm:text-sm';
+  'mt-2 w-full min-w-0 rounded-xl border border-muted/40 bg-surface px-3 py-3 text-base font-medium sm:text-sm';
 const back = 'inline-flex min-h-11 items-center gap-2 font-semibold text-primary hover:underline';
 const heading = 'text-2xl font-extrabold';
 const section = 'gap-5 p-5 sm:p-6';
@@ -74,6 +75,7 @@ function useProjectAction(membershipId: string) {
 }
 export function Projects({ membershipId, manage, create, mode }: Props) {
   const { key } = useParams();
+  const [search, setSearch] = useState('');
   const archived = new URLSearchParams(useLocation().search).get('view') === 'archived' && manage;
   const query = useQuery({
     queryKey: ['projects', membershipId],
@@ -105,7 +107,11 @@ export function Projects({ membershipId, manage, create, mode }: Props) {
     ) : (
       <NotFound />
     );
-  const rows = projects.filter((item) => item.archived === archived);
+  const directory = projects.filter((item) => item.archived === archived);
+  const term = search.trim().toLowerCase();
+  const rows = directory.filter(
+    (item) => item.name.toLowerCase().includes(term) || item.key.toLowerCase().includes(term),
+  );
   return (
     <section className="page-content space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -127,7 +133,28 @@ export function Projects({ membershipId, manage, create, mode }: Props) {
           </div>
         )}
       </div>
-      {rows.length === 0 &&
+      {directory.length > 0 && (
+        <label className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-surface px-3 text-muted">
+          <Search size={18} aria-hidden />
+          <input
+            type="search"
+            aria-label="Search projects by name or key"
+            placeholder="Search projects by name or key"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            className="min-w-0 flex-1 bg-transparent py-3 text-sm text-fg outline-none"
+          />
+        </label>
+      )}
+      {directory.length > 0 && !rows.length && (
+        <p role="status" className="text-sm text-muted">
+          No matching projects.{' '}
+          <button className="font-semibold text-primary" onClick={() => setSearch('')}>
+            Clear search
+          </button>
+        </p>
+      )}
+      {directory.length === 0 &&
         (archived ? (
           <Card className={section}>
             <Archive className="text-primary" />
@@ -157,32 +184,58 @@ export function Projects({ membershipId, manage, create, mode }: Props) {
             {archived ? 'Archived' : 'Active'} ({rows.length})
           </h2>
           <ul className="project-directory project-cards">
-            {rows.map((project) => (
-              <li key={project.id}>
-                <Link
-                  className="flex h-full flex-wrap items-center gap-3 rounded-card bg-surface p-5 shadow-card hover:bg-surface-2"
-                  to={'/projects/' + project.key + '/settings'}
-                >
-                  <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">
-                    {archived ? <Archive size={20} /> : <FolderKanban size={20} />}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <h3 className="truncate font-bold">{project.name}</h3>
-                    <p className="text-sm text-muted">
-                      {project.key} · {project.members.length}{' '}
-                      {project.members.length === 1 ? 'member' : 'members'}
-                    </p>
-                  </div>
-                  <div className="flex w-full flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-                    <AvatarStack names={project.members.map((m) => m.name)} max={4} size={29} />
-                    <span className="inline-flex items-center gap-2 text-xs font-bold text-primary">
-                      <Settings2 size={16} />
-                      {manage ? 'Project settings' : 'Project details'}
+            {rows.map((project) => {
+              const canOpen = !archived && project.members.some((m) => m.memberId === membershipId);
+              const settings = '/projects/' + project.key + '/settings';
+              return (
+                <li key={project.id} className="relative">
+                  <Link
+                    className="flex h-full flex-wrap items-center gap-3 rounded-card bg-surface p-5 shadow-card hover:bg-surface-2"
+                    to={canOpen ? '/projects/' + project.key + '/board' : settings}
+                  >
+                    <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">
+                      {archived ? <Archive size={20} /> : <FolderKanban size={20} />}
                     </span>
-                  </div>
-                </Link>
-              </li>
-            ))}
+                    <div className="min-w-0 flex-1">
+                      <h3 className="truncate font-bold">{project.name}</h3>
+                      <p className="text-sm text-muted">
+                        {project.key} · {project.members.length}{' '}
+                        {project.members.length === 1 ? 'member' : 'members'}
+                      </p>
+                    </div>
+                    <div
+                      className={
+                        'flex w-full flex-wrap items-center justify-between gap-2 border-t border-border pt-3' +
+                        (canOpen ? ' pr-10' : '')
+                      }
+                    >
+                      <AvatarStack names={project.members.map((m) => m.name)} max={4} size={29} />
+                      {canOpen && (
+                        <span className="text-xs font-bold text-primary">Open board</span>
+                      )}
+                      {!canOpen && (
+                        <span className="inline-flex items-center gap-2 text-xs font-bold text-primary">
+                          <Settings2 size={16} />
+                          {manage ? 'Project settings' : 'Project details'}
+                        </span>
+                      )}
+                    </div>
+                  </Link>
+                  {canOpen && (
+                    <Link
+                      to={settings}
+                      aria-label={
+                        (manage ? 'Project settings for ' : 'Project details for ') + project.name
+                      }
+                      title={manage ? 'Project settings' : 'Project details'}
+                      className="absolute bottom-3 right-3 grid size-11 place-items-center rounded-xl text-muted hover:bg-primary-soft hover:text-primary"
+                    >
+                      <Settings2 size={17} />
+                    </Link>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}
@@ -228,7 +281,7 @@ function ProjectOptions() {
         <Ellipsis size={20} />
       </Button>
       {open && (
-        <div className="absolute right-0 top-full z-10 mt-2 w-56 rounded-xl border border-border bg-surface p-1 shadow-card">
+        <div className="project-options absolute right-0 top-full z-10 mt-2 w-56 rounded-xl border border-border bg-surface p-1 shadow-card">
           <Link
             to="?view=archived"
             className="flex min-h-11 items-center gap-3 rounded-lg px-3 font-semibold hover:bg-primary-soft focus-visible:bg-primary-soft"

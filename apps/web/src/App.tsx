@@ -12,7 +12,8 @@ import { CompanyMail } from './pages/MailSettings';
 import { can } from '@waymark/core';
 import { useQuery } from '@tanstack/react-query';
 import { AppShell, type Profile } from './components/AppShell';
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router';
+import { SettingsLayout } from './pages/Settings';
+import { Navigate, BrowserRouter, Routes, Route, useLocation } from 'react-router';
 import { Home, MyWork, Chats, ProjectPage, QuickFind, WeekRail, NotFound } from './pages/Workspace';
 import { AccountPage, isAccountPath } from './pages/AccountPage';
 import { CreateCompany, Members } from './pages/Companies';
@@ -102,18 +103,29 @@ function Workspace() {
             element={<Notifications membership={active.membershipId} />}
           />
         )}
-        <Route
-          path="/settings/privacy"
-          element={
-            <Privacy
-              userId={profile.userId}
-              membership={projectProps.membershipId}
-              admin={admin}
-              owner={profile.orgRole === 'owner'}
+        <Route path="/settings" element={<SettingsLayout manageMail={!!active && admin} />}>
+          <Route index element={<Navigate to="account" replace />} />
+          {(['account', 'theme', 'privacy'] as const).map((section) => (
+            <Route
+              key={section}
+              path={section}
+              element={
+                <Privacy
+                  key={section}
+                  section={section}
+                  userId={profile.userId}
+                  membership={projectProps.membershipId}
+                  admin={admin}
+                  owner={profile.orgRole === 'owner'}
+                />
+              }
             />
-          }
-        />
-        <Route path="/settings/notifications" element={<Preferences userId={profile.userId} />} />
+          ))}
+          <Route path="notifications" element={<Preferences userId={profile.userId} />} />
+          {active && admin && (
+            <Route path="mail" element={<CompanyMail company={active} page="settings" />} />
+          )}
+        </Route>
         <Route path="/create-company" element={<CreateCompany first={!companies.length} />} />
         <Route
           path="/"
@@ -134,10 +146,6 @@ function Workspace() {
             <Route
               path="/members"
               element={<Members key={active.membershipId} company={active} />}
-            />
-            <Route
-              path="/settings/mail"
-              element={admin ? <CompanyMail company={active} page="settings" /> : unavailable}
             />
             <Route
               path="/setup/mail"

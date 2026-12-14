@@ -15,7 +15,7 @@ const securityPorts = { STARTTLS: '587', TLS: '465', MAILPIT: '1025' } as const;
 type Security = keyof typeof securityPorts;
 
 const inputStyle =
-  'mt-2 h-11 w-full min-w-0 rounded-xl border border-muted/40 bg-surface px-3 text-base font-medium sm:text-sm focus:border-primary';
+  'mt-2 h-11 w-full min-w-0 rounded-xl border border-muted/40 bg-surface px-3 text-base font-medium sm:text-sm';
 const button =
   'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 font-bold disabled:opacity-60';
 const secondary = button + ' border border-primary text-primary hover:bg-primary-soft';
@@ -151,6 +151,7 @@ function MailForm({
   const connected = saved?.provider === provider && saved.hasSecret;
   const verified = saved?.status === 'VERIFIED';
   const needsAuth = !smtp && !connected;
+  const Heading = setup ? 'h1' : 'h2';
   const heading = setup ? 'Set up company email' : 'Mail';
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -231,7 +232,7 @@ function MailForm({
         {setup ? 'Step 3 of 3' : 'Company settings'} · {company.name}
       </p>
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-extrabold">{heading}</h1>
+        <Heading className="text-2xl font-extrabold">{heading}</Heading>
         <span
           className={
             'rounded-full px-3 py-1 text-xs font-bold ' +

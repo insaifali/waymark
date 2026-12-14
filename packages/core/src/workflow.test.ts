@@ -159,3 +159,17 @@ it('checks capacity for the whole batch', () => {
   expect(wouldExceedWip(2, 4, 3)).toBe(true);
   expect(wouldExceedWip(2, null, 30)).toBe(false);
 });
+
+it('reserves completion after a handoff for the recipient, including custom final statuses', () => {
+  const move = {
+    transitions: [{ fromStatusId: 'review', toStatusId: 'verified' }],
+    fromStatusId: 'review',
+    toStatusId: 'verified',
+    toCategory: 'done',
+    issue: { handedOff: true, assigneeId: 'qa', storyPoints: 3 },
+  };
+  expect(canTransition({ ...move, actor: { userId: 'dev', orgRole: 'owner' } }).ok).toBe(false);
+  expect(canTransition({ ...move, actor: { userId: 'qa', orgRole: 'member' } }).ok).toBe(true);
+  expect(canTransition({ ...move, actor: member, toCategory: 'in_progress' }).ok).toBe(true);
+  expect(canTransition({ ...move, actor: member, transitions: [] }).ok).toBe(false);
+});

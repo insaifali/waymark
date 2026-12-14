@@ -24,7 +24,7 @@ export function useProfileSettings(userId: string, membership: string) {
   const info = useQuery({ queryKey: key, queryFn: () => api<PrivacyInfo>(root), staleTime: 30000 });
   const theme = info.data?.theme;
   useEffect(() => {
-    if (theme) setPref(theme);
+    if (theme !== undefined) setPref(theme ?? 'system');
   }, [theme, setPref]);
   const save = useMutation({
     mutationFn: (value: ThemePref) =>
@@ -79,11 +79,13 @@ function Audit({ base }: { base: string }) {
 
 type Dialog = 'account' | 'company' | 'retention';
 export function Privacy({
+  section,
   userId,
   membership,
   admin,
   owner,
 }: {
+  section: 'account' | 'theme' | 'privacy';
   userId: string;
   membership: string;
   admin: boolean;
@@ -100,10 +102,29 @@ export function Privacy({
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
   if (!info.data)
+    return <p role="status">{info.isError ? 'Could not load settings.' : 'Loading settings…'}</p>;
+  if (section === 'theme')
     return (
-      <p role="status">
-        {info.isError ? 'Could not load privacy settings.' : 'Loading privacy settings…'}
-      </p>
+      <div className="space-y-3">
+        {save.isError && <p role="alert">Your theme could not be saved.</p>}
+        <section className={card + ' personal-settings'}>
+          <h2 className="text-lg font-bold">Theme</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label htmlFor="profile-theme">Appearance across your devices</label>
+            <Select
+              id="profile-theme"
+              className={field}
+              disabled={save.isPending}
+              value={pref}
+              onChange={(e) => save.mutate(e.target.value as ThemePref)}
+            >
+              <option value="system">Match device</option>
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+            </Select>
+          </div>
+        </section>
+      </div>
     );
   const { owned, company } = info.data;
   const base = '/' + membership;
@@ -176,135 +197,129 @@ export function Privacy({
   }
   return (
     <div className="page-content privacy-layout grid min-w-0 gap-5 pb-6 text-sm">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="flex items-center gap-2 text-2xl font-bold">
-          <ShieldCheck className="text-primary" />
-          Privacy & account
-        </h1>
-        <div className="flex gap-4 font-semibold text-primary">
-          <Link to="/privacy">Privacy policy</Link>
-          <Link to="/terms">Terms</Link>
-        </div>
-      </header>
-      <ChangePassword />
+      {section === 'privacy' && (
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="flex items-center gap-2 text-2xl font-bold">
+            <ShieldCheck className="text-primary" />
+            Privacy
+          </h2>
+          <div className="flex gap-4 font-semibold text-primary">
+            <Link to="/privacy">Privacy policy</Link>
+            <Link to="/terms">Terms</Link>
+          </div>
+        </header>
+      )}
+      {section === 'account' && <ChangePassword />}
       {!dialog && (error || feedback) && (
         <p className={error ? 'text-danger' : 'text-success'} role="status">
           {error || feedback}
         </p>
       )}
-      {save.isError && <p role="alert">Your theme could not be saved.</p>}
-      <section className={card + ' personal-settings'}>
-        <h2 className="text-lg font-bold">Personal settings</h2>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <label htmlFor="profile-theme">Appearance across your devices</label>
-          <Select
-            id="profile-theme"
-            className={field}
-            disabled={save.isPending}
-            value={pref}
-            onChange={(e) => save.mutate(e.target.value as ThemePref)}
-          >
-            <option value="system">Match device</option>
-            <option value="light">Light</option>
-            <option value="dark">Dark</option>
-          </Select>
-        </div>
-        <p className="border-t border-border pt-4 text-muted">
-          Download your profile, memberships, notification preferences, activity, comments and
-          messages. File details are included without file contents.
-        </p>
-        <Button disabled={busy} variant="secondary" onClick={() => download(false)}>
-          <Download size={16} />
-          Download my data
-        </Button>
-      </section>
-      {admin && company && company.membershipId === membership && (
+      {section === 'privacy' && (
         <>
-          <section className={card + ' company-settings'}>
-            <h2 className="break-words text-lg font-bold">{company.name}</h2>
-            <p className="text-muted">
-              The nightly cleanup removes older project messages and their files at 2 AM Colombo
-              time.
+          <section className={card + ' personal-settings'}>
+            <h2 className="text-lg font-bold">Your data</h2>
+            <p className="border-t border-border pt-4 text-muted">
+              Download your profile, memberships, notification preferences, activity, comments and
+              messages. File details are included without file contents.
             </p>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <label htmlFor="retention">Keep chat history</label>
-              <Select
-                id="retention"
-                className={field}
-                disabled={busy}
-                value={company.days ?? ''}
-                onChange={(e) => {
-                  setDays(Number(e.target.value) || null);
-                  open('retention');
-                }}
-              >
-                <option value="">Forever</option>
-                <option value="365">1 year</option>
-                <option value="90">90 days</option>
-              </Select>
-            </div>
-            {owner && (
-              <div className="space-y-3 border-t border-border pt-4">
+            <Button disabled={busy} variant="secondary" onClick={() => download(false)}>
+              <Download size={16} />
+              Download my data
+            </Button>
+          </section>
+          {admin && company && company.membershipId === membership && (
+            <>
+              <section className={card + ' company-settings'}>
+                <h2 className="break-words text-lg font-bold">{company.name}</h2>
                 <p className="text-muted">
-                  The company export includes member details, projects, workflows, sprints, issues
-                  and chats. It excludes credentials and file contents.
+                  The nightly cleanup removes older project messages and their files at 2 AM Colombo
+                  time.
                 </p>
-                <Button variant="secondary" disabled={busy} onClick={() => download(true)}>
-                  <Download size={16} />
-                  Download company data
-                </Button>
-                {company.deleteAfter ? (
-                  <div className="rounded-xl bg-danger/10 p-4">
-                    <p>
-                      Deletion is scheduled after {new Date(company.deleteAfter).toLocaleString()}.
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label htmlFor="retention">Keep chat history</label>
+                  <Select
+                    id="retention"
+                    className={field}
+                    disabled={busy}
+                    value={company.days ?? ''}
+                    onChange={(e) => {
+                      setDays(Number(e.target.value) || null);
+                      open('retention');
+                    }}
+                  >
+                    <option value="">Forever</option>
+                    <option value="365">1 year</option>
+                    <option value="90">90 days</option>
+                  </Select>
+                </div>
+                {owner && (
+                  <div className="space-y-3 border-t border-border pt-4">
+                    <p className="text-muted">
+                      The company export includes member details, projects, workflows, sprints,
+                      issues and chats. It excludes credentials and file contents.
                     </p>
-                    <Button
-                      disabled={busy || info.dataUpdatedAt >= Date.parse(company.deleteAfter)}
-                      variant="ghost"
-                      className="text-danger"
-                      onClick={() =>
-                        void run(async () => {
-                          await post(base + '/cancel');
-                        }, 'Company deletion cancelled.')
-                      }
-                    >
-                      Cancel deletion
+                    <Button variant="secondary" disabled={busy} onClick={() => download(true)}>
+                      <Download size={16} />
+                      Download company data
                     </Button>
-                  </div>
-                ) : (
-                  <div>
-                    <button disabled={busy} className={danger} onClick={() => open('company')}>
-                      Delete company
-                    </button>
+                    {company.deleteAfter ? (
+                      <div className="rounded-xl bg-danger/10 p-4">
+                        <p>
+                          Deletion is scheduled after{' '}
+                          {new Date(company.deleteAfter).toLocaleString()}.
+                        </p>
+                        <Button
+                          disabled={busy || info.dataUpdatedAt >= Date.parse(company.deleteAfter)}
+                          variant="ghost"
+                          className="text-danger"
+                          onClick={() =>
+                            void run(async () => {
+                              await post(base + '/cancel');
+                            }, 'Company deletion cancelled.')
+                          }
+                        >
+                          Cancel deletion
+                        </Button>
+                      </div>
+                    ) : (
+                      <div>
+                        <button disabled={busy} className={danger} onClick={() => open('company')}>
+                          Delete company
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
-              </div>
-            )}
-          </section>
-          <Audit base={base} />
+              </section>
+              <Audit base={base} />
+            </>
+          )}
         </>
       )}
-      <section className={card}>
-        <h2 className="flex items-center gap-2 font-bold text-danger">
-          <Trash2 size={17} />
-          Delete account
-        </h2>
-        {owned.length ? (
-          <p className="break-words text-muted">
-            You own {owned.join(', ')}. Account deletion is unavailable while you own a company.
-          </p>
-        ) : (
-          <>
-            <p className="text-muted">
-              Removes your profile and sign-in access immediately across all companies. Shared work
-              and messages remain under “Deleted user”.
+      {section === 'account' && (
+        <section className={card}>
+          <h2 className="flex items-center gap-2 font-bold text-danger">
+            <Trash2 size={17} />
+            Delete account
+          </h2>
+          {owned.length ? (
+            <p className="break-words text-muted">
+              You own {owned.join(', ')}. Account deletion is unavailable while you own a company.
             </p>
-            <button className={danger} disabled={busy} onClick={() => open('account')}>
-              Delete my account
-            </button>
-          </>
-        )}
-      </section>
+          ) : (
+            <>
+              <p className="text-muted">
+                Removes your profile and sign-in access immediately across all companies. Shared
+                work and messages remain under “Deleted user”.
+              </p>
+              <button className={danger} disabled={busy} onClick={() => open('account')}>
+                Delete my account
+              </button>
+            </>
+          )}
+        </section>
+      )}
       {dialog && (
         <ConfirmDialog
           destructive={dialog !== 'retention' || days !== null}

@@ -1,3 +1,4 @@
+import { useIssueImages } from '../components/IssueImages';
 import { useCompletion } from '../components/Completion';
 import { watchChanges } from '../lib/live';
 import { statusColors } from '../lib/statusColors';
@@ -9,6 +10,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
+  UserRoundCheck,
   CloudUpload,
   Download,
   Trash2,
@@ -31,7 +33,13 @@ import {
   X,
 } from 'lucide-react';
 import { parseIssueKey } from '@waymark/core';
-import { issueCommand, issueTypeSchema, prioritySchema, type IssuePageData } from '@waymark/shared';
+import {
+  handoffNote,
+  issueCommand,
+  issueTypeSchema,
+  prioritySchema,
+  type IssuePageData,
+} from '@waymark/shared';
 import { api, API_URL } from '../lib/api';
 import { Avatar, AvatarStack } from '../components/Avatar';
 import { Button } from '../components/ui/button';
@@ -183,6 +191,7 @@ function IssueContent({
   const { celebrate, badge } = useCompletion();
   const viewers = useIssueViewers(query.data?.issue?.id, membershipId);
   const [editing, setEditing] = useState(false);
+  const [handingOff, setHandingOff] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -220,9 +229,13 @@ function IssueContent({
         cache.getQueryData<IssuePageData>(['issue', base])?.issue?.status.category === 'done'
       )
         celebrate(result.key);
+      if (parsed.data.action === 'handoff') {
+        setHandingOff(false);
+        setHistory(false);
+      }
       if (parsed.data.action === 'link') setLinking(false);
-      if (parsed.data.action === 'comment') {
-        setComment('');
+      if (parsed.data.action === 'comment' || parsed.data.action === 'handoff') {
+        if (parsed.data.action === 'comment') setComment('');
         requestAnimationFrame(() => {
           if (feed.current) feed.current.scrollTop = feed.current.scrollHeight;
         });
@@ -378,7 +391,11 @@ function IssueContent({
                   }
                 >
                   {data.statuses.map((s) => (
-                    <option key={s.id} value={s.id}>
+                    <option
+                      key={s.id}
+                      value={s.id}
+                      disabled={i.handedOff && !i.mine && s.category === 'done'}
+                    >
                       {s.name}
                     </option>
                   ))}
@@ -389,7 +406,10 @@ function IssueContent({
                     <Button
                       variant="ghost"
                       className="bg-primary px-4 text-primary-fg hover:bg-primary/90"
-                      onClick={() => setEditing(true)}
+                      onClick={() => {
+                        setHandingOff(false);
+                        setEditing(true);
+                      }}
                     >
                       <Pencil size={15} />
                       Edit
@@ -441,6 +461,18 @@ function IssueContent({
                   <dd>
                     {assignee && <Avatar name={assignee.name} size={26} />}
                     {assignee?.name ?? 'Unassigned'}
+                    {editable && (i.mine || i.handoffRecipients.length > 0) && (
+                      <button
+                        type="button"
+                        aria-expanded={handingOff}
+                        disabled={busy}
+                        onClick={() => setHandingOff(!handingOff)}
+                        className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-primary-soft px-2 text-xs font-bold text-primary hover:underline"
+                      >
+                        <UserRoundCheck size={15} />
+                        Hand off
+                      </button>
+                    )}
                   </dd>
                 </div>
                 <div>
@@ -474,6 +506,30 @@ function IssueContent({
                   </dd>
                 </div>
               </dl>
+              {handingOff && editable && (i.mine || i.handoffRecipients.length > 0) ? (
+                <Handoff
+                  key={i.version}
+                  issue={i}
+                  statuses={data.statuses}
+                  busy={busy}
+                  cancel={() => setHandingOff(false)}
+                  save={save}
+                />
+              ) : (
+                i.handedOff &&
+                i.status.category !== 'done' && (
+                  <p
+                    role="status"
+                    className="rounded-xl bg-primary-soft px-3 py-2 text-sm text-primary"
+                  >
+                    {i.mine
+                      ? 'This issue was handed to you. Complete it when ready or hand it on.'
+                      : 'Only ' +
+                        (assignee?.name ?? 'the current assignee') +
+                        ' can mark this issue as done.'}
+                  </p>
+                )
+              )}
             </header>
             <div className={`divide-y divide-border/70 ${panel ? '[&>div]:py-3' : '[&>div]:py-2'}`}>
               <div>
@@ -592,7 +648,7 @@ function IssueContent({
                 </h2>
                 {editable && (
                   <label
-                    className={`flex cursor-pointer flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-xl border border-dashed px-3 py-3 text-sm transition-colors focus-within:ring-2 focus-within:ring-primary ${dragging ? 'border-primary bg-primary-soft' : 'border-border bg-bg/50 hover:border-primary'}`}
+                    className={`flex cursor-pointer flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-xl border border-dashed px-3 py-3 text-sm transition-colors ${dragging ? 'border-primary bg-primary-soft' : 'border-border bg-bg/50 hover:border-primary'}`}
                   >
                     <CloudUpload size={18} className="text-primary" />
                     <span>
@@ -776,6 +832,125 @@ function IssueContent({
   );
 }
 
+function Handoff({
+  issue,
+  statuses,
+  busy,
+  cancel,
+  save,
+}: {
+  issue: Detail;
+  statuses: IssuePageData['statuses'];
+  busy: boolean;
+  cancel: () => void;
+  save: (command: unknown) => void;
+}) {
+  const available = statuses.filter((s) => s.category !== 'done');
+  const [recipient, setRecipient] = useState('');
+  const [note, setNote] = useState('');
+  const nextPerson = issue.handoffRecipients.find((person) => person.id === recipient);
+  const instructions = nextPerson ? handoffNote(note, nextPerson.name) : '';
+  const [status, setStatus] = useState(issue.status.category === 'done' ? '' : issue.statusId);
+  return (
+    <form
+      className="space-y-3 rounded-xl border border-border bg-surface-2 p-4 text-sm motion-safe:animate-[arrive_160ms_ease-out]"
+      onSubmit={(event) => {
+        event.preventDefault();
+        save({
+          action: 'handoff',
+          note,
+          version: issue.version,
+          assigneeId: recipient,
+          statusId: status,
+        });
+      }}
+    >
+      <h2 className="font-bold">Hand off to a teammate</h2>
+      {!issue.handoffRecipients.length ? (
+        <p>Add another project member with permission to work on issues first.</p>
+      ) : (
+        <>
+          <p className="text-muted">
+            Choose who takes over. Only that person can mark the issue done or hand it on again.
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="min-w-0 space-y-1 font-semibold">
+              Next assignee
+              <Select
+                className={field}
+                value={recipient}
+                onChange={(e) => setRecipient(e.target.value)}
+                required
+                disabled={busy}
+              >
+                <option value="">Choose a teammate</option>
+                {issue.handoffRecipients.map((person) => (
+                  <option key={person.id} value={person.id}>
+                    {person.name}
+                  </option>
+                ))}
+              </Select>
+            </label>
+            <label className="min-w-0 space-y-1 font-semibold">
+              Next status
+              <Select
+                className={field}
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+                required
+                disabled={busy}
+              >
+                {issue.status.category === 'done' && (
+                  <option value="">Choose an open status</option>
+                )}
+                {available.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                    {s.id === issue.statusId ? ' (current)' : ''}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          </div>
+          <div className="space-y-1 font-semibold">
+            <label htmlFor="handoff-note">Handoff comment (required)</label>
+            <span className="block rounded-xl border border-border bg-surface p-3">
+              {nextPerson && (
+                <span className="mb-1 block break-words text-sky-ink">@{nextPerson.name}</span>
+              )}
+              <textarea
+                id="handoff-note"
+                aria-describedby="handoff-hint"
+                className="block min-h-20 w-full resize-y bg-transparent font-normal"
+                placeholder="Explain the issue or what to do next…"
+                rows={3}
+                required
+                disabled={busy}
+                maxLength={10000 - (nextPerson?.name.length ?? 0) - 2}
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+              />
+            </span>
+            <span id="handoff-hint" className="block text-xs font-normal text-muted">
+              Waymark will post your comment and mention the selected teammate.
+            </span>
+          </div>
+        </>
+      )}
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button variant="ghost" onClick={cancel} disabled={busy}>
+          Cancel
+        </Button>
+        {!!issue.handoffRecipients.length && (
+          <Button type="submit" disabled={!instructions || !status || busy}>
+            Confirm handoff
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+}
+
 function IssueForm({
   data,
   busy,
@@ -791,15 +966,17 @@ function IssueForm({
   const i = data.issue;
   const [type, setType] = useState(i?.type ?? (params.has('parent') ? 'subtask' : 'task'));
   const [version] = useState(i?.version);
+  const references = useIssueImages(busy);
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (references.reading) return;
     const form = new FormData(e.currentTarget);
     const fields = {
       title: form.get('title'),
       description: form.get('description'),
       type,
       priority: form.get('priority'),
-      assigneeId: form.get('assigneeId') || null,
+      assigneeId: i?.handedOff ? i.assigneeId : form.get('assigneeId') || null,
       dueDate: form.get('dueDate') || null,
       storyPoints: form.get('points') ? Number(form.get('points')) : null,
       parentId: form.get('parentId') || null,
@@ -812,10 +989,15 @@ function IssueForm({
       action: i ? 'edit' : 'create',
       fields: i ? { ...fields, version } : { ...fields, projectId: data.projectId },
       labels,
+      ...(references.images.length ? { images: references.images } : {}),
     });
   }
   return (
-    <form onSubmit={submit} className={i ? 'flex flex-1 flex-col' : undefined}>
+    <form
+      onPaste={references.paste}
+      onSubmit={submit}
+      className={i ? 'flex flex-1 flex-col' : undefined}
+    >
       <div
         className={
           i
@@ -879,9 +1061,15 @@ function IssueForm({
             defaultValue={i?.description ?? ''}
           />
         </label>
+        {references.picker}
         <label>
           Assignee
-          <Select className={field} name="assigneeId" defaultValue={i?.assigneeId ?? ''}>
+          <Select
+            disabled={i?.handedOff}
+            className={field}
+            name="assigneeId"
+            defaultValue={i?.assigneeId ?? ''}
+          >
             <option value="">Unassigned</option>
             {data.people.map((p) => (
               <option key={p.id} value={p.id}>
@@ -924,13 +1112,13 @@ function IssueForm({
         className={
           i
             ? 'sticky bottom-0 z-10 flex justify-end gap-2 border-t border-border bg-surface px-5 py-3 sm:px-7'
-            : 'flex justify-end gap-2 p-4 sm:px-6'
+            : 'sticky bottom-0 z-10 flex justify-end gap-2 border-t border-border bg-surface p-4 sm:px-6'
         }
       >
         <Button variant="ghost" onClick={cancel}>
           Cancel
         </Button>
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" disabled={busy || references.reading}>
           {i ? 'Save changes' : 'Create issue'}
         </Button>
       </div>

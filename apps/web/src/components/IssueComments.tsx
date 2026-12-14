@@ -40,7 +40,10 @@ export function CommentBubble({ comment, people }: { comment: Comment; people: P
   return (
     <article
       aria-label={mine ? 'Your comment' : author.name}
-      className={'mb-3 flex items-start gap-2 ' + (mine ? 'justify-end' : 'justify-start')}
+      data-mine={mine}
+      className={
+        'comment-bubble mb-3 flex items-start gap-2 ' + (mine ? 'justify-end' : 'justify-start')
+      }
     >
       {!mine && <Avatar name={author.name} size={28} />}
       <div

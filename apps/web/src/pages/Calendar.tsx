@@ -177,7 +177,7 @@ function DeadlineEntry({ item }: { item: Deadline }) {
       </button>
       {position && (
         <div
-          className="fixed z-[80] w-80 max-w-[calc(100vw-16px)] overflow-y-auto rounded-xl border border-border bg-surface p-4 text-sm shadow-xl"
+          className="deadline-details fixed z-[80] w-80 max-w-[calc(100vw-16px)] overflow-y-auto rounded-xl border border-border bg-surface p-4 text-sm shadow-xl"
           style={position}
         >
           <div className="flex items-center justify-between">
@@ -212,6 +212,11 @@ function DeadlineEntry({ item }: { item: Deadline }) {
 export function CalendarPage({ projects }: { projects: WorkspaceProject[] }) {
   const today = dateKey(new Date());
   const [month, setMonth] = useState(() => new Date());
+  const [direction, setDirection] = useState(0);
+  function visitMonth(next: Date) {
+    setDirection(Math.sign(next.getTime() - month.getTime()));
+    setMonth(next);
+  }
   const year = month.getFullYear(),
     index = month.getMonth();
   const first = new Date(year, index, 1);
@@ -234,25 +239,31 @@ export function CalendarPage({ projects }: { projects: WorkspaceProject[] }) {
             <h1 className="text-xl font-extrabold md:text-2xl">Calendar</h1>
           </div>
           <div className="flex flex-wrap items-center gap-1">
-            <Button variant="secondary" onClick={() => setMonth(new Date())}>
+            <Button variant="secondary" onClick={() => visitMonth(new Date())}>
               Today
             </Button>
             <Button
               variant="ghost"
               className="w-11 px-0"
               aria-label="Previous month"
-              onClick={() => setMonth(new Date(year, index - 1, 1))}
+              onClick={() => visitMonth(new Date(year, index - 1, 1))}
             >
               <ChevronLeft size={18} />
             </Button>
             <h2 className="min-w-32 text-center font-bold" aria-live="polite">
-              {month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
+              <span
+                key={dateKey(first)}
+                className="month-label inline-block"
+                data-direction={direction}
+              >
+                {month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
+              </span>
             </h2>
             <Button
               variant="ghost"
               className="w-11 px-0"
               aria-label="Next month"
-              onClick={() => setMonth(new Date(year, index + 1, 1))}
+              onClick={() => visitMonth(new Date(year, index + 1, 1))}
             >
               <ChevronRight size={18} />
             </Button>
@@ -285,7 +296,7 @@ export function CalendarPage({ projects }: { projects: WorkspaceProject[] }) {
       </div>
       <div
         key={dateKey(first)}
-        className="md:grid md:flex-1 md:grid-cols-7 md:auto-rows-[minmax(6rem,1fr)]"
+        className="calendar-month md:grid md:flex-1 md:grid-cols-7 md:auto-rows-[minmax(6rem,1fr)]"
       >
         {days.map((date) => {
           const key = dateKey(date),
