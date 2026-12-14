@@ -160,7 +160,7 @@ export const guides: Guide[] = [
       'When creating or editing an issue, choose, drop or paste reference images below Description. Save to attach them alongside existing files.',
       'In an issue, open Attachments. In chat, use the paperclip. Choose a file or drag it into the upload area. On a phone, use the file picker.',
       'Use PNG, JPEG or PDF files up to 2 MB. In chat, check the selected file before sending.',
-      'Choose the download icon to save a copy. To remove an issue attachment, use the trash icon if available, check the filename and confirm. Deletion is permanent.',
+      'Tap a shared file to preview it. In chat, open the three dots on the message and choose Save to device. In an issue, use the download icon. To remove an issue attachment, use the trash icon if available, check the filename and confirm. Deletion is permanent.',
     ],
     link: ['Open chats', '/chats'],
   },

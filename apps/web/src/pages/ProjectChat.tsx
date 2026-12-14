@@ -5,6 +5,7 @@ import {
   MessagesSquare,
   Paperclip,
   Download,
+  FileText,
   Search,
   Send,
   Check,
@@ -29,6 +30,7 @@ import {
 import type { ChatPerson, ChatRow, WorkspaceProject } from '@waymark/shared';
 import { api, API_URL } from '../lib/api';
 import { useChat } from '../lib/useChat';
+import { AttachmentPreview } from '../components/AttachmentPreview';
 import { Avatar, AvatarStack } from '../components/Avatar';
 import { Button } from '../components/ui/button';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -110,6 +112,51 @@ function Bubble({
   expanded: boolean;
   toggle: () => void;
 }) {
+  const attachment = useRef<HTMLDivElement>(null);
+  const actions = useRef<HTMLDivElement>(null);
+  const [src, setSrc] = useState('');
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const fileUrl =
+    m.fileName && !m.deletedAt ? API_URL + '/api/chat/' + m.channelId + '/' + m.id + '/file' : '';
+  const pdf = /[.]pdf$/i.test(m.fileName ?? '');
+  useLayoutEffect(() => {
+    if (expanded) actions.current?.scrollIntoView({ block: 'nearest' });
+  }, [expanded]);
+  useEffect(() => {
+    const node = attachment.current;
+    if (!node || !fileUrl) return;
+    const controller = new AbortController();
+    let url: string | undefined;
+    async function load() {
+      try {
+        const response = await fetch(fileUrl, {
+          credentials: 'include',
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error();
+        const blob = await response.blob();
+        if (controller.signal.aborted) return;
+        if (!['image/png', 'image/jpeg', 'application/pdf'].includes(blob.type)) throw new Error();
+        url = URL.createObjectURL(blob);
+        setSrc(url);
+      } catch {
+        if (!controller.signal.aborted) setFailed(true);
+      }
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        observer.disconnect();
+        void load();
+      }
+    });
+    observer.observe(node);
+    return () => {
+      observer.disconnect();
+      controller.abort();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [fileUrl, attempt]);
   if (!m.senderId)
     return (
       <p className="mx-auto w-fit rounded-xl bg-surface-2 px-3 py-2 text-center text-xs text-muted">
@@ -156,21 +203,63 @@ function Bubble({
               </blockquote>
             )}
             {m.fileName && (
-              <a
-                href={API_URL + '/api/chat/' + m.channelId + '/' + m.id + '/file'}
-                className="my-1 flex items-center gap-2 rounded-xl border border-border bg-bg p-2 text-primary hover:bg-primary-soft sm:gap-3"
+              <div
+                ref={attachment}
+                className="my-1 w-64 max-w-full overflow-hidden rounded-xl border border-border bg-bg"
               >
-                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-orange/20 text-amber-ink">
-                  <Paperclip size={18} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <strong className="block truncate text-sm">{m.fileName}</strong>
-                  <span className="text-xs text-muted">
-                    {Math.ceil((m.fileSize ?? 0) / 1024)} KB · Download
-                  </span>
-                </span>
-                <Download size={18} className="shrink-0" />
-              </a>
+                {src ? (
+                  <AttachmentPreview
+                    name={m.fileName}
+                    src={src}
+                    pdf={pdf}
+                    className="block w-full text-left hover:bg-primary-soft"
+                  >
+                    {!pdf && (
+                      <img
+                        src={src}
+                        alt=""
+                        className="h-40 w-full object-contain"
+                        onError={() => {
+                          setSrc('');
+                          setFailed(true);
+                        }}
+                      />
+                    )}
+                    <span className="flex h-16 items-center gap-2 px-3">
+                      {pdf && <FileText size={22} className="shrink-0 text-danger" />}
+                      <span className="min-w-0">
+                        <strong className="block truncate text-sm">{m.fileName}</strong>
+                        <span className="text-xs text-muted">
+                          {pdf ? 'PDF' : 'Image'} · {Math.ceil((m.fileSize ?? 0) / 1024)} KB · View
+                        </span>
+                      </span>
+                    </span>
+                  </AttachmentPreview>
+                ) : (
+                  <div
+                    className={
+                      'grid place-content-center px-3 text-center text-xs text-muted ' +
+                      (pdf ? 'h-16' : 'h-56')
+                    }
+                  >
+                    <span className="truncate">{m.fileName}</span>
+                    {failed ? (
+                      <button
+                        type="button"
+                        className="py-2 font-semibold text-primary"
+                        onClick={() => {
+                          setFailed(false);
+                          setAttempt((value) => value + 1);
+                        }}
+                      >
+                        Preview unavailable · Retry
+                      </button>
+                    ) : (
+                      'Loading file…'
+                    )}
+                  </div>
+                )}
+              </div>
             )}
             {m.body !== m.fileName && <Body body={m.body} people={people} />}
             <button
@@ -198,12 +287,22 @@ function Bubble({
           )}
         </div>
         {expanded && !m.deletedAt && (
-          <div className="message-actions -mr-8 mt-2 border-t border-border pt-1">
+          <div ref={actions} className="message-actions -mr-8 mt-2 border-t border-border pt-1">
             <div className="flex flex-wrap gap-1">
               <Button variant="ghost" className="px-2 text-xs" onClick={() => act('reply')}>
                 <Reply size={14} />
                 Reply
               </Button>
+              {m.fileName && (
+                <a
+                  href={src || fileUrl}
+                  download={m.fileName}
+                  onClick={toggle}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-xs font-semibold hover:bg-surface-2"
+                >
+                  <Download size={14} /> Save to device
+                </a>
+              )}
               {canEditMessage(own, me, new Date()) && (
                 <Button variant="ghost" className="px-2 text-xs" onClick={() => act('edit')}>
                   <Pencil size={14} />

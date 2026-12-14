@@ -1075,13 +1075,10 @@ select:enabled {
       background-color 140ms;
   }
   select + svg {
-    transition:
-      color 140ms,
-      translate 140ms;
+    transition: color 140ms;
   }
-  select:focus-visible + svg {
+  select:open + svg {
     color: var(--wm-primary);
-    translate: 0 2px;
   }
   :is([role='alert'], [role='status']:not(:empty), .message-actions, .chat-drop) {
     animation: arrive 155ms ease-out;

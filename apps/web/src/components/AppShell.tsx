@@ -1,3 +1,4 @@
+import { ConfirmDialog } from './ConfirmDialog';
 import { SidebarHint } from './SidebarHint';
 import { useProfileSettings } from '../pages/Privacy';
 import { listenForAudioGesture, playNotification, previewSound } from '../lib/notificationSound';
@@ -21,6 +22,7 @@ import {
   FolderKanban,
   Home,
   ListChecks,
+  LogOut,
   Menu,
   MessagesSquare,
   Plus,
@@ -392,7 +394,23 @@ export function AppShell({
       socket.disconnect();
     };
   }, [active, profile.userId, cache]);
-  const [signOutFailed, setSignOutFailed] = useState(false);
+  const [signOut, setSignOut] = useState<'idle' | 'confirm' | 'pending' | 'failed'>('idle');
+  async function confirmSignOut() {
+    setSignOut('pending');
+    try {
+      await api('/api/auth/sign-out', { method: 'POST', body: '{}' });
+      try {
+        for (const key of Object.keys(sessionStorage)) {
+          if (key.startsWith('waymark-chat:')) sessionStorage.removeItem(key);
+        }
+      } catch {
+        // Storage may be disabled in this browser.
+      }
+      location.replace('/sign-in');
+    } catch {
+      setSignOut('failed');
+    }
+  }
   const menu = useRef<HTMLDialogElement>(null);
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
@@ -530,35 +548,17 @@ export function AppShell({
             <div className="hidden max-w-44 border-l border-border pl-4 xl:block">
               <UserIdentity profile={profile} />
             </div>
-            <button
-              type="button"
-              className="min-h-11 shrink-0 rounded-xl px-2 text-sm font-semibold hover:bg-surface-2"
-              onClick={async () => {
-                try {
-                  await api('/api/auth/sign-out', { method: 'POST', body: '{}' });
-                  try {
-                    for (const key of Object.keys(sessionStorage)) {
-                      if (key.startsWith('waymark-chat:')) sessionStorage.removeItem(key);
-                    }
-                  } catch {
-                    // Storage may be disabled in this browser.
-                  }
-                  location.replace('/sign-in');
-                } catch {
-                  setSignOutFailed(true);
-                }
-              }}
+            <Button
+              variant="ghost"
+              aria-label="Sign out"
+              aria-haspopup="dialog"
+              title="Sign out"
+              className="size-11 px-0 text-muted hover:bg-danger/10 hover:text-danger"
+              disabled={signOut === 'pending'}
+              onClick={() => setSignOut('confirm')}
             >
-              Sign out
-            </button>
-            {active && (
-              <Link
-                to="/calendar"
-                className="hidden h-11 items-center rounded-xl bg-ink px-4 font-semibold text-ink-fg xl:inline-flex"
-              >
-                Calendar
-              </Link>
-            )}
+              <LogOut size={19} aria-hidden />
+            </Button>
           </div>
         </header>
         {audioBlocked && (
@@ -582,7 +582,18 @@ export function AppShell({
             </button>
           </div>
         )}
-        {signOutFailed && (
+        {signOut === 'confirm' && (
+          <ConfirmDialog
+            title="Sign out of Waymark?"
+            icon={LogOut}
+            action="Sign out"
+            onCancel={() => setSignOut('idle')}
+            onConfirm={confirmSignOut}
+          >
+            You’ll need to sign in again to access your workspace.
+          </ConfirmDialog>
+        )}
+        {signOut === 'failed' && (
           <p role="alert" className="bg-surface p-2">
             Could not sign out. Please try again later.
           </p>

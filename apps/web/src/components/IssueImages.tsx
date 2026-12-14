@@ -1,3 +1,4 @@
+import { AttachmentPreview } from './AttachmentPreview';
 import { useState, type ClipboardEvent } from 'react';
 import { ImagePlus, X } from 'lucide-react';
 import { attachmentType } from '@waymark/core';
@@ -118,15 +119,21 @@ export function useIssueImages(disabled: boolean) {
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {images.map((image, index) => (
             <li
-              key={index}
+              key={image.name + index}
               className="relative min-w-0 overflow-hidden rounded-xl border border-border bg-surface-2 motion-safe:animate-[arrive_160ms_ease-out]"
             >
-              <img
-                className="h-24 w-full object-contain"
+              <AttachmentPreview
+                className="block w-full"
+                name={image.name}
                 src={'data:' + image.type + ';base64,' + image.content}
-                alt={image.name}
-              />
-              <span className="block truncate px-2 py-1 text-xs">{image.name}</span>
+              >
+                <img
+                  className="h-24 w-full object-contain"
+                  src={'data:' + image.type + ';base64,' + image.content}
+                  alt={image.name}
+                />
+                <span className="block truncate px-2 py-1 text-xs">{image.name}</span>
+              </AttachmentPreview>
               <button
                 type="button"
                 className="absolute right-0 top-0 grid size-11 place-items-center"

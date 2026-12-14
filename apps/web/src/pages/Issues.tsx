@@ -1,3 +1,4 @@
+import { AttachmentPreview } from '../components/AttachmentPreview';
 import { useIssueImages } from '../components/IssueImages';
 import { useCompletion } from '../components/Completion';
 import { watchChanges } from '../lib/live';
@@ -64,28 +65,52 @@ async function fileBlob(base: string, id: string) {
   if (!response.ok) throw new Error('File unavailable');
   return response.blob();
 }
-function Thumbnail({ base, id }: { base: string; id: string }) {
-  const ref = useRef<HTMLImageElement>(null);
+function Attachment({ base, file }: { base: string; file: Detail['attachments'][number] }) {
+  const [src, setSrc] = useState('');
+  const [failed, setFailed] = useState(false);
+  const pdf = file.mimeType === 'application/pdf';
   useEffect(() => {
-    const image = ref.current;
-    if (!image) return;
     let url: string | undefined;
     let disposed = false;
-    void fileBlob(base, id)
+    void fileBlob(base, file.id)
       .then((blob) => {
         if (disposed) return;
-        url = URL.createObjectURL(blob);
-        image.src = url;
+        url = URL.createObjectURL(
+          blob.slice(0, blob.size, pdf ? 'application/pdf' : file.mimeType),
+        );
+        setSrc(url);
       })
       .catch(() => {
-        image.hidden = true;
+        if (!disposed) setFailed(true);
       });
     return () => {
       disposed = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [base, id]);
-  return <img ref={ref} alt="" className="size-16 shrink-0 rounded-xl bg-bg object-cover" />;
+  }, [base, file.id, file.mimeType, pdf]);
+  if (!src)
+    return (
+      <span className="min-w-0 flex-1 break-all p-2 text-sm text-muted">
+        {file.fileName} · {failed ? 'Preview unavailable' : 'Loading…'}
+      </span>
+    );
+  return (
+    <AttachmentPreview
+      name={file.fileName}
+      src={src}
+      pdf={pdf}
+      className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg p-1 text-left hover:bg-bg"
+    >
+      {!pdf && <img src={src} alt="" className="size-16 shrink-0 rounded-xl bg-bg object-cover" />}
+      <span className="min-w-0 flex-1 break-all font-semibold">
+        {file.fileName}
+        <small className="block font-normal text-muted">
+          {Math.ceil(file.sizeBytes / 1024)} KB
+        </small>
+      </span>
+      <Eye size={17} className="mr-2 shrink-0 text-primary" />
+    </AttachmentPreview>
+  );
 }
 export function IssueView({ membershipId, project }: Props) {
   const { issueKey } = useParams();
@@ -696,19 +721,16 @@ function IssueContent({
                 )}
                 {i.attachments.map((a) => (
                   <div key={a.id} className="flex items-center rounded-xl border border-border p-1">
-                    <button
-                      className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg p-1 text-left hover:bg-bg"
+                    <Attachment base={base} file={a} />
+                    <Button
+                      variant="ghost"
+                      className="size-11 px-0 text-primary"
+                      aria-label={'Download ' + a.fileName}
+                      title="Download attachment"
                       onClick={() => download(a)}
                     >
-                      {a.mimeType.startsWith('image/') && <Thumbnail base={base} id={a.id} />}
-                      <span className="min-w-0 flex-1 font-semibold">
-                        {a.fileName}
-                        <small className="block font-normal text-muted">
-                          {Math.ceil(a.sizeBytes / 1024)} KB
-                        </small>
-                      </span>
-                      <Download size={17} className="mr-2 shrink-0 text-primary" />
-                    </button>
+                      <Download size={17} />
+                    </Button>
                     {a.canDelete && (
                       <Button
                         variant="ghost"

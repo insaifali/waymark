@@ -16,6 +16,7 @@ function cspPlugin(apiUrl: string): Plugin {
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
     `connect-src 'self' ${api.origin} ${ws}`,
+    'frame-src blob:',
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
